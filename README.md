@@ -1,6 +1,12 @@
-# Sopla el barco
+# Regata a soplidos
 
-La pantalla grande muestra un barco 3D. Cada persona escanea el QR con su celular, sopla al micrófono y el barco avanza.
+Carrera de barcos en una pantalla grande. Cada persona escanea el QR con su celular, sopla para avanzar e inclina el celular para girar.
+
+1. En la pantalla se elige el número de jugadores (1 a 8) y las vueltas (1 a 3), y se crea la sala.
+2. Cada celular entra con su nombre. En la sala se puede probar el soplido y el timón.
+3. Da la salida la pantalla o el primer jugador que entró, desde su celular.
+4. En carrera la pantalla se divide: una cámara por barco. Las boyas frenan, no eliminan.
+5. Cuando llega el primero, los demás tienen 45 segundos para terminar.
 
 ## Arrancar
 
@@ -14,7 +20,7 @@ npm start
 3. Con el celular en la **misma red**, escanea el QR.
 4. El celular avisará de que el certificado no es de confianza (es propio, para la red local). Entra en las opciones avanzadas y continúa.
 
-Sin celular: en la pantalla, mantén pulsada la barra espaciadora.
+Para probar sin celular: espacio sopla (y en la sala añade un barco), las flechas giran, Intro da la salida y Escape vuelve a la sala. Con `&bots=3` al final de la dirección de la pantalla compiten barcos automáticos (ocupan sitio en la sala).
 
 ## Publicar en Netlify
 
@@ -25,7 +31,7 @@ npx netlify-cli login
 npx netlify-cli deploy --prod
 ```
 
-- Cada pantalla abierta tiene su propia sala, que viaja en el QR. Para usar siempre el mismo QR, fija la sala en la dirección: `/pantalla/?sala=BARCO1`.
+- Cada pantalla abierta tiene su propia sala, que viaja en el QR. Para usar siempre el mismo QR, fija la sala en la dirección: `/pantalla/?sala=BARCO1&jugadores=4&vueltas=1`.
 - Las salas viven en memoria, por eso `netlify.toml` limita el servidor a una instancia.
 - Mientras haya una pantalla o un celular abierto, el servidor sigue encendido y consume créditos. Cierra la pantalla al terminar.
 
@@ -40,8 +46,10 @@ Otras variables: `LAN_IP` (si el PC tiene varias redes), `HTTP_PORT`, `HTTPS_POR
 | Qué | Dónde |
 |---|---|
 | Sensibilidad y umbrales del soplido | `CONFIG` en `public/soplar/detector.js` |
-| Empuje, freno e inercia del barco | `simulate` en `public/pantalla/pantalla.js` |
+| Empuje, freno, giro y tiempos de carrera | `RULES` en `public/pantalla/carrera.js` |
+| Forma y ancho del circuito | `SHAPE` y `Circuit` en `public/pantalla/carrera.js` |
+| Grados de inclinación para girar | `public/soplar/timon.js` |
 | Olas | `WAVES` en `public/pantalla/mar.js` |
 | Barco (o cambiarlo por un GLB) | `public/pantalla/barco.js` |
 
-`npm test` prueba el detector con soplidos, voz, golpes y ruido sintéticos.
+`npm test` prueba el detector de soplido, el timón, las reglas de la carrera y las salas.

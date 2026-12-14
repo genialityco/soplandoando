@@ -3,49 +3,112 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sopla el barco · Pantalla</title>
+<title>Regata a soplidos · Pantalla</title>
 <link rel="icon" href="data:,">
 <style>
 @font-face { font-family: Bricolage; src: url(/vendor/bricolage.woff2) format('woff2'); font-weight: 200 800; }
-:root { --crema: #fff1dc; --tinta: #0a343d; }
+:root { --crema: #fff1dc; --tinta: #0a343d; --coral: #f2644b; --linea: #0a343d26; }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; background: #0f4a55; }
-body { font-family: Bricolage, system-ui, sans-serif; color: var(--crema); font-size: clamp(16px, 1.25vw, 30px); }
-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-#invitar {
-  position: fixed; left: 4vw; top: 50%; translate: 0 -50%; width: min(19em, 42vw); padding: 1.5em;
-  background: var(--crema); color: var(--tinta); border-radius: 1.4em; display: grid; gap: .9em;
-  transition: opacity .6s, translate .6s cubic-bezier(.2,.8,.2,1);
+body { font-family: Bricolage, system-ui, sans-serif; color: var(--crema); font-size: clamp(15px, min(1.2vw, 2.1vh), 30px); }
+canvas#escena { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+button:focus-visible, input:focus-visible + span { outline: .2em solid var(--coral); outline-offset: .15em; }
+
+.panel {
+  position: fixed; left: 4vw; top: 50%; translate: 0 -50%; width: min(24em, 92vw); max-height: 94vh; overflow: auto;
+  padding: 1.5em; background: var(--crema); color: var(--tinta); border-radius: 1.4em; display: grid; gap: 1.1em;
 }
-#invitar h1 { font-size: 2.1em; line-height: 1; letter-spacing: -.02em; font-weight: 780; text-wrap: balance; }
-#invitar p { line-height: 1.35; }
+.panel h1 { font-size: 2.1em; line-height: 1; letter-spacing: -.02em; font-weight: 780; text-wrap: balance; }
+.panel p { line-height: 1.35; }
+.principal { background: var(--coral); color: #2b0d07; font-weight: 750; font-size: 1.15em; border-radius: .8em; padding: .75em 1em; }
+.principal:disabled { background: var(--linea); color: #0a343db0; cursor: default; }
+.texto { text-decoration: underline; text-underline-offset: .2em; justify-self: center; padding: .4em; }
+
+fieldset { border: 0; padding: 0; display: grid; gap: .5em; }
+legend { font-weight: 700; padding: 0; margin-bottom: .5em; }
+.opciones { display: flex; gap: .4em; }
+.opciones label { flex: 1; cursor: pointer; }
+.opciones input { position: absolute; opacity: 0; pointer-events: none; }
+.opciones span { display: grid; place-items: center; height: 2.5em; border-radius: .6em; background: #0a343d14; font-weight: 700; font-variant-numeric: tabular-nums; }
+.opciones input:checked + span { background: var(--tinta); color: var(--crema); }
+
+.entrada { display: grid; grid-template-columns: 9.5em 1fr; gap: 1.1em; align-items: center; }
 #qr { aspect-ratio: 1; }
 #qr svg { display: block; width: 100%; height: auto; }
 #qr path[fill="#ffffff"] { fill: none; }
-#url { font-size: .78em; overflow-wrap: anywhere; }
-.jugando #invitar { opacity: 0; translate: -3em -50%; pointer-events: none; }
-#marcador { position: fixed; right: 4vw; top: 6vh; text-align: right; opacity: 0; transition: opacity .6s; text-shadow: 0 .05em .6em #0a343d80; }
-.jugando #marcador { opacity: 1; }
-#metros { font-size: 5em; line-height: .9; font-weight: 780; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-#gente { margin-top: .4em; font-size: 1.15em; font-weight: 600; }
+#codigo { font-size: 1.7em; font-weight: 780; letter-spacing: .04em; }
+#url { font-size: .72em; overflow-wrap: anywhere; }
+#lista, #tabla { list-style: none; padding: 0; display: grid; }
+#lista { grid-template-columns: 1fr 1fr; gap: .35em 1em; }
+#lista li, #tabla li { display: flex; align-items: center; gap: .6em; min-width: 0; font-weight: 650; }
+#lista li.libre { font-weight: 400; opacity: .7; }
+#lista li.fuera { opacity: .45; }
+.color { flex: none; width: 1.1em; height: 1.1em; border-radius: 50%; background: var(--c, transparent); }
+.libre .color { border: .13em dashed #0a343d80; }
+.nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tabla li { font-size: 1.15em; padding: .5em 0; border-top: 1px solid var(--linea); }
+#tabla .puesto { width: 1.7em; font-variant-numeric: tabular-nums; }
+#tabla .tiempo { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 500; }
+#tabla li:first-child { font-size: 1.7em; border: 0; }
+
+.vista { position: fixed; overflow: hidden; container-type: size; box-shadow: 0 0 0 2px var(--tinta); }
+.vista .arriba { position: absolute; inset: 0 0 auto; padding: clamp(10px, 3cqmin, 30px); display: flex; justify-content: space-between; align-items: flex-start; text-shadow: 0 .05em .5em #0a343dcc; }
+.vista .quien { display: flex; align-items: center; gap: .5em; font-weight: 700; font-size: clamp(14px, 5cqmin, 34px); }
+.vista .quien .color { box-shadow: 0 0 0 .12em var(--crema); }
+.vista .sitio { text-align: right; font-variant-numeric: tabular-nums; }
+.vista .sitio b { display: block; font-size: clamp(30px, 14cqmin, 110px); line-height: .85; font-weight: 800; letter-spacing: -.03em; }
+.vista .sitio span { font-weight: 650; font-size: clamp(12px, 4cqmin, 28px); }
+.vista .aviso { position: absolute; left: 50%; top: 34%; translate: -50% 0; white-space: nowrap; background: var(--tinta); border-radius: .5em; padding: .3em .7em; font-weight: 750; font-size: clamp(16px, 7cqmin, 56px); }
+#cuenta { position: fixed; inset: 0; display: grid; place-items: center; font-weight: 800; font-size: min(42vh, 42vw); line-height: 1; letter-spacing: -.04em; text-shadow: 0 .03em .2em #0a343d; pointer-events: none; }
+#mapa { position: fixed; translate: -50% -50%; background: #0a343dd9; border-radius: 1em; }
+#cronometro { position: fixed; translate: -50% -100%; background: #0a343dd9; padding: .3em .9em .1em; border-radius: .7em .7em 0 0; font-weight: 700; font-size: 1.3em; font-variant-numeric: tabular-nums; }
 #aviso { position: fixed; left: 50%; bottom: 4vh; translate: -50% 0; background: var(--tinta); padding: .7em 1.2em; border-radius: 1em; }
-@media (max-aspect-ratio: 1/1) {
-  #invitar { left: 50%; top: auto; bottom: 4vh; translate: -50% 0; width: min(15em, 80vw); }
-  .jugando #invitar { translate: -50% 2em; }
+@media (max-aspect-ratio: 1/1) { .panel { left: 50%; top: auto; bottom: 3vh; translate: -50% 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  #cuenta.late span { animation: late .9s ease-out; }
+  @keyframes late { from { scale: 1.35; opacity: 0; } 25% { opacity: 1; } to { scale: 1; } }
 }
 </style>
-<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script>
+<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js", "three/utils": "/vendor/three/BufferGeometryUtils.js" } }</script>
 </head>
 <body>
 <canvas id="escena"></canvas>
-<aside id="invitar">
-  <h1>Sopla para zarpar</h1>
-  <div id="qr"></div>
-  <p>Escanea con tu celular, activa el micrófono y sopla.</p>
-  <p id="url"></p>
-</aside>
-<div id="marcador"><div id="metros">0 m</div><div id="gente"></div></div>
+<div id="vistas"></div>
+<canvas id="mapa" hidden></canvas>
+<div id="cronometro" hidden></div>
+<div id="cuenta" hidden><span></span></div>
+
+<form class="panel" id="crear" hidden>
+  <h1>Regata a soplidos</h1>
+  <p>Sopla para avanzar, inclina el celular para girar. Gana quien cruce antes la meta.</p>
+  <fieldset><legend>Jugadores</legend><div class="opciones" id="jugadores"></div></fieldset>
+  <fieldset><legend>Vueltas</legend><div class="opciones" id="vueltas"></div></fieldset>
+  <button class="principal">Crear sala</button>
+</form>
+
+<section class="panel" id="sala" hidden>
+  <div class="entrada">
+    <div id="qr"></div>
+    <div>
+      <p>Escanea para subir a tu barco. Sala:</p>
+      <p id="codigo"></p>
+      <p id="url"></p>
+    </div>
+  </div>
+  <ul id="lista"></ul>
+  <button class="principal" id="empezar"></button>
+  <button class="texto" id="ajustes">Cambiar jugadores o vueltas</button>
+</section>
+
+<section class="panel" id="resultados" hidden>
+  <h1 id="ganador"></h1>
+  <ol id="tabla"></ol>
+  <button class="principal" id="otra">Otra carrera</button>
+  <button class="texto" id="volver">Volver a la sala</button>
+</section>
+
 <p id="aviso" role="status" hidden></p>
 <script src="/vendor/socket.io.min.js"></script>
 <script type="module" src="pantalla.js"></script>

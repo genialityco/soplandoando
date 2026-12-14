@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f4a55">
-<title>Sopla el barco</title>
+<title>Regata a soplidos</title>
 <link rel="icon" href="data:,">
 <style>
 @font-face { font-family: Bricolage; src: url(/vendor/bricolage.woff2) format('woff2'); font-weight: 200 800; }
-:root { --mar: #0f4a55; --hondo: #0a343d; --crema: #fff1dc; --coral: #f2644b; --suave: #a9cdcc; }
+:root { --mar: #0f4a55; --hondo: #0a343d; --crema: #fff1dc; --coral: #f2644b; --suave: #a9cdcc; --jugador: #f2644b; }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
@@ -18,55 +18,84 @@ body {
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none;
 }
 main {
-  min-height: 100dvh; max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;
-  padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+  min-height: 100dvh; max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;
+  padding: calc(20px + env(safe-area-inset-top)) 24px calc(20px + env(safe-area-inset-bottom));
 }
-section { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
-h1 { font-size: 2.6rem; line-height: 1.02; font-weight: 750; letter-spacing: -.02em; text-wrap: balance; }
-h2 { font-size: 1.9rem; line-height: 1.1; font-weight: 700; text-align: center; text-wrap: balance; min-height: 2.2em; display: grid; place-items: center; }
-p { font-size: 1.06rem; line-height: 1.45; color: var(--suave); text-wrap: pretty; }
+section { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+h1 { font-size: 2.5rem; line-height: 1.02; font-weight: 750; letter-spacing: -.02em; text-wrap: balance; }
+p, li { font-size: 1.06rem; line-height: 1.4; color: var(--suave); text-wrap: pretty; }
+ul { padding-left: 1.1em; display: grid; gap: 6px; }
+li b { color: var(--crema); }
 button { font: inherit; color: inherit; border: 0; border-radius: 16px; min-height: 56px; padding: 0 22px; cursor: pointer; touch-action: manipulation; }
 button:focus-visible, input:focus-visible { outline: 3px solid var(--crema); outline-offset: 3px; }
 .principal { background: var(--coral); color: #2b0d07; font-size: 1.2rem; font-weight: 700; }
 .principal:disabled { opacity: .6; }
 .secundario { background: #ffffff1c; font-weight: 600; }
-#mantener { touch-action: none; }
-.vela { width: min(78vw, 42dvh, 320px); margin: 0 auto; display: block; overflow: visible; }
-.error { background: #2b0d0780; border-radius: 14px; padding: 14px 16px; color: var(--crema); }
 label { display: grid; gap: 8px; font-weight: 600; }
+input[type=text] { font: inherit; font-size: 1.2rem; min-height: 56px; width: 100%; padding: 0 16px; border-radius: 16px; border: 2px solid #ffffff40; background: #0000002e; color: var(--crema); -webkit-user-select: text; user-select: text; }
 input[type=range] { width: 100%; accent-color: var(--coral); height: 32px; }
+.error { background: #2b0d0780; border-radius: 14px; padding: 14px 16px; color: var(--crema); }
 .fila { display: flex; gap: 12px; }
 .fila button { flex: 1; padding: 0 12px; }
-#conexion { font-size: .95rem; text-align: center; }
+
+#quien { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; font-size: 1.15rem; }
+#quien i { width: 20px; height: 20px; border-radius: 50%; background: var(--jugador); box-shadow: 0 0 0 2px var(--crema); }
+#grande { text-align: center; font-size: clamp(2rem, 11vw, 2.9rem); line-height: 1; font-weight: 780; letter-spacing: -.02em; text-wrap: balance; min-height: 2em; display: grid; place-items: center; }
+#grande.enorme { font-size: 6rem; min-height: 1em; }
+#detalle { text-align: center; min-height: 1.4em; }
+.vela { width: min(62vw, 32dvh, 260px); margin: 0 auto; display: block; overflow: visible; }
+#timon { position: relative; height: 14px; border-radius: 7px; background: #ffffff24; margin: 4px 0 8px; }
+#timon::before { content: ''; position: absolute; left: 50%; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: #ffffff70; }
+#timon i { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; border-radius: 50%; background: var(--crema); }
+.mantener { touch-action: none; }
+#girar button { min-height: 76px; font-size: 1.1rem; }
+#conexion { font-size: .95rem; text-align: center; min-height: 1.4em; }
 </style>
 </head>
 <body>
 <main>
   <section id="inicio">
-    <h1>Tu soplido mueve el barco</h1>
-    <p>Mira la pantalla grande, acerca el celular a la boca y sopla hacia la parte de abajo, donde está el micrófono.</p>
-    <p>El sonido se analiza aquí, en tu celular. No se graba ni se envía.</p>
+    <h1>Regata a soplidos</h1>
+    <ul>
+      <li><b>Sopla</b> hacia la parte de abajo del celular para avanzar.</li>
+      <li><b>Inclínalo</b> a los lados para girar.</li>
+      <li>Mira la pantalla grande, no el celular.</li>
+    </ul>
+    <label>Tu nombre
+      <input type="text" id="nombre" maxlength="12" autocomplete="nickname" autocapitalize="words" enterkeyhint="done">
+    </label>
     <p class="error" id="error" role="alert" hidden></p>
-    <button class="principal" id="empezar">Activar micrófono</button>
+    <button class="principal" id="entrar">Subir a mi barco</button>
     <button class="secundario" id="sinMicro" hidden>Jugar sin micrófono</button>
+    <p>Te pediremos el micrófono y el sensor de movimiento. El sonido se analiza en tu celular: no se graba ni se envía.</p>
   </section>
 
   <section id="juego" hidden>
-    <svg class="vela" viewBox="0 0 200 200" aria-hidden="true">
-      <path d="M60 14V184" stroke="#e9c79c" stroke-width="6" stroke-linecap="round"/>
-      <path id="tela" fill="#fff1dc"/>
-      <path id="franja" fill="#f2644b"/>
+    <p id="quien"><i></i><span></span></p>
+    <svg class="vela" viewBox="0 0 200 190" aria-hidden="true">
+      <g id="giro">
+        <path d="M60 14V184" stroke="#e9c79c" stroke-width="6" stroke-linecap="round"/>
+        <path id="tela" fill="#fff1dc"/>
+        <path id="franja" fill="var(--jugador)"/>
+      </g>
     </svg>
-    <h2 id="mensaje" aria-live="polite"></h2>
-    <label id="ajuste">Sensibilidad
-      <input type="range" id="sensibilidad" min="-12" max="12" step="1" value="0">
-    </label>
-    <div class="fila">
-      <button class="secundario" id="recalibrar">Recalibrar</button>
-      <button class="secundario" id="mantener">Mantén para soplar</button>
+    <div id="grande" aria-live="polite"></div>
+    <p id="detalle"></p>
+    <div id="timon" aria-hidden="true"><i></i></div>
+    <div class="fila" id="girar" hidden>
+      <button class="secundario mantener" id="izquierda">◀ Izquierda</button>
+      <button class="secundario mantener" id="derecha">Derecha ▶</button>
+    </div>
+    <button class="secundario mantener" id="soplarBoton" hidden>Mantén para soplar</button>
+    <button class="principal" id="empezar" hidden></button>
+    <div id="ajustes">
+      <label id="ajusteMicro">Sensibilidad al soplido
+        <input type="range" id="sensibilidad" min="-12" max="12" step="1" value="0">
+      </label>
+      <div class="fila"><button class="secundario" id="recalibrar">Recalibrar micrófono y timón</button></div>
     </div>
   </section>
-  <p id="conexion" role="status">Conectando…</p>
+  <p id="conexion" role="status"></p>
 </main>
 <script src="/vendor/socket.io.min.js"></script>
 <script type="module" src="soplar.js"></script>

@@ -1,11 +1,12 @@
 // Lógica compartida por el servidor local (server.js) y el de Netlify
-// (netlify/server/index.mjs): reenvía la intensidad del soplido de cada
-// celular a las pantallas de su misma sala.
+// (netlify/server/index.mjs). El servidor solo conecta a los celulares con la
+// pantalla de su sala; quién entra, la carrera y las reglas las lleva la pantalla.
 import express from 'express';
 import QRCode from 'qrcode';
 import { Server } from 'socket.io';
 
 const VALID_ROOM = /^[A-Z0-9]{4,12}$/;
+const VALID_ID = /^[\w-]{8,40}$/;
 
 // phoneBase: dirección por la que entran los celulares. Sin ella se usa la misma
 // que la pantalla tiene en el navegador (detrás de un proxy, Host no es fiable).
@@ -34,39 +35,82 @@ function webOrigin(value) {
   }
 }
 
+const cleanName = (name) => String(name ?? '').replace(/[\p{C}]/gu, '').trim().slice(0, 12);
+const isNumber = (n) => typeof n === 'number' && Number.isFinite(n);
+const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+
 export function createRealtime(...servers) {
   const io = new Server({
     serveClient: false, // el cliente se entrega como archivo estático
-    maxHttpBufferSize: 1000, // solo viajan números
+    maxHttpBufferSize: 4000, // solo viajan mensajes pequeños
     pingInterval: 5000,
     pingTimeout: 5000,
   });
   for (const server of servers) io.attach(server);
 
-  const count = (name) => io.sockets.adapter.rooms.get(name)?.size ?? 0;
+  const rooms = new Map(); // sala -> { screen, phones: Map(id -> socket) }
 
   io.on('connection', (socket) => {
-    const { rol, sala } = socket.handshake.auth ?? {};
-    if (!VALID_ROOM.test(sala) || !['pantalla', 'celular'].includes(rol)) {
-      socket.disconnect(true);
-      return;
-    }
-    const screens = `${sala}:pantalla`;
-    const phones = `${sala}:celular`;
-    const announce = () => io.to([screens, phones])
-      .emit('estado', { celulares: count(phones), pantallas: count(screens) });
+    const { rol, sala, id, nombre } = socket.handshake.auth ?? {};
+    if (!VALID_ROOM.test(sala) || !VALID_ID.test(id)) return socket.disconnect(true);
+    if (!rooms.has(sala)) rooms.set(sala, { screen: null, phones: new Map() });
+    const room = rooms.get(sala);
+    Object.assign(socket.data, { id, nombre: cleanName(nombre) });
 
-    socket.join(`${sala}:${rol}`);
-    if (rol === 'celular') {
-      socket.on('soplido', (value) => {
-        if (typeof value !== 'number' || !Number.isFinite(value)) return;
-        const intensidad = Math.min(1, Math.max(0, value));
-        const target = intensidad === 0 ? io.to(screens) : io.to(screens).volatile;
-        target.emit('soplido', { id: socket.id, intensidad });
-      });
-    }
-    announce();
-    socket.on('disconnect', announce);
+    if (rol === 'pantalla') connectScreen(socket, room, id);
+    else if (rol === 'celular') connectPhone(socket, room, id);
+    else socket.disconnect(true);
+
+    const cleanUp = () => {
+      if (!room.screen && room.phones.size === 0 && rooms.get(sala) === room) rooms.delete(sala);
+    };
+    socket.on('disconnect', cleanUp);
+    cleanUp();
   });
   return io;
+}
+
+function connectScreen(socket, room, id) {
+  // Una pantalla por sala. Si es la misma que se recargó, toma el relevo.
+  if (room.screen && room.screen.data.id !== id) {
+    socket.emit('ocupada');
+    socket.disconnect();
+    return;
+  }
+  const previous = room.screen;
+  room.screen = socket;
+  previous?.disconnect();
+
+  const toPhones = (...args) => { for (const phone of room.phones.values()) phone.emit(...args); };
+  socket.emit('presentes', [...room.phones.values()].map((p) => ({ id: p.data.id, nombre: p.data.nombre })));
+  toPhones('pantalla', true);
+
+  // Mensaje de la pantalla a un celular concreto.
+  socket.on('para', (phoneId, message) => room.phones.get(phoneId)?.emit('juego', message));
+  socket.on('disconnect', () => {
+    if (room.screen !== socket) return;
+    room.screen = null;
+    toPhones('pantalla', false);
+  });
+}
+
+function connectPhone(socket, room, id) {
+  const previous = room.phones.get(id);
+  room.phones.set(id, socket);
+  previous?.disconnect();
+
+  socket.emit('pantalla', Boolean(room.screen));
+  room.screen?.emit('entra', { id, nombre: socket.data.nombre });
+
+  socket.on('control', (blow, steer) => {
+    if (!isNumber(blow) || !isNumber(steer) || !room.screen) return;
+    const target = blow === 0 ? room.screen : room.screen.volatile; // el cero no puede perderse
+    target.emit('control', id, clamp(blow, 0, 1), clamp(steer, -1, 1));
+  });
+  socket.on('empezar', () => room.screen?.emit('empezar', id));
+  socket.on('disconnect', () => {
+    if (room.phones.get(id) !== socket) return;
+    room.phones.delete(id);
+    room.screen?.emit('sale', id);
+  });
 }
