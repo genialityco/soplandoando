@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sopla el barco · Pantalla</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: Bricolage; src: url(/vendor/bricolage.woff2) format('woff2'); font-weight: 200 800; }
+:root { --crema: #fff1dc; --tinta: #0a343d; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: #0f4a55; }
+body { font-family: Bricolage, system-ui, sans-serif; color: var(--crema); font-size: clamp(16px, 1.25vw, 30px); }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#invitar {
+  position: fixed; left: 4vw; top: 50%; translate: 0 -50%; width: min(19em, 42vw); padding: 1.5em;
+  background: var(--crema); color: var(--tinta); border-radius: 1.4em; display: grid; gap: .9em;
+  transition: opacity .6s, translate .6s cubic-bezier(.2,.8,.2,1);
+}
+#invitar h1 { font-size: 2.1em; line-height: 1; letter-spacing: -.02em; font-weight: 780; text-wrap: balance; }
+#invitar p { line-height: 1.35; }
+#qr { aspect-ratio: 1; }
+#qr svg { display: block; width: 100%; height: auto; }
+#qr path[fill="#ffffff"] { fill: none; }
+#url { font-size: .78em; overflow-wrap: anywhere; }
+.jugando #invitar { opacity: 0; translate: -3em -50%; pointer-events: none; }
+#marcador { position: fixed; right: 4vw; top: 6vh; text-align: right; opacity: 0; transition: opacity .6s; text-shadow: 0 .05em .6em #0a343d80; }
+.jugando #marcador { opacity: 1; }
+#metros { font-size: 5em; line-height: .9; font-weight: 780; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+#gente { margin-top: .4em; font-size: 1.15em; font-weight: 600; }
+#aviso { position: fixed; left: 50%; bottom: 4vh; translate: -50% 0; background: var(--tinta); padding: .7em 1.2em; border-radius: 1em; }
+@media (max-aspect-ratio: 1/1) {
+  #invitar { left: 50%; top: auto; bottom: 4vh; translate: -50% 0; width: min(15em, 80vw); }
+  .jugando #invitar { translate: -50% 2em; }
+}
+</style>
+<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="escena"></canvas>
+<aside id="invitar">
+  <h1>Sopla para zarpar</h1>
+  <div id="qr"></div>
+  <p>Escanea con tu celular, activa el micrófono y sopla.</p>
+  <p id="url"></p>
+</aside>
+<div id="marcador"><div id="metros">0 m</div><div id="gente"></div></div>
+<p id="aviso" role="status" hidden></p>
+<script src="/vendor/socket.io.min.js"></script>
+<script type="module" src="pantalla.js"></script>
+</body>
+</html>

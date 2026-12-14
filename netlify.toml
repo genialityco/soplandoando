@@ -1,0 +1,17 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+# Las salas viven en memoria: todas las conexiones deben caer en la misma instancia.
+[server]
+  size = "small"
+  [server.scale]
+    max = 1
+
+[[redirects]]
+  from = "/"
+  to = "/pantalla/"
+  status = 302
