@@ -1,22 +1,29 @@
+import { Circuit, COLORS } from '/pantalla/carrera.js';
+import { createMap } from '/pantalla/mapa.js';
 import { BlowDetector } from './detector.js';
+import { Scene } from './escena.js';
 import { Helm } from './timon.js';
 
 const $ = (id) => document.getElementById(id);
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const SEND_EVERY_MS = 40;
-const BUTTON_BLOW = 0.6; // sin micrófono se avanza menos: no es una ventaja
+const BUTTON_BLOW = 0.5; // sin micrófono se avanza menos: no es una ventaja
 
 const detector = new BlowDetector();
 const helm = new Helm();
+const circuit = new Circuit();
+const scene = new Scene($('escena'), circuit);
+const map = createMap($('mapa'), circuit);
 
 let socket = null;
 let audio = null; // { context, analyser, samples }
 let playing = false;
 let holding = false;
 let lastFrame = 0;
-let sail = 0;
 let game = { estado: 'conectando' }; // lo último que contó la pantalla
 let screenOpen = false;
+let quiet = 0; // segundos sin soplar durante la carrera
+const practice = { blow: 0, left: false, right: false };
 
 // --- Conexión -----------------------------------------------------------------
 const sala = new URLSearchParams(location.search).get('sala')?.toUpperCase() ?? '';
@@ -50,10 +57,18 @@ function connect() {
   socket.on('juego', (message) => {
     const before = game;
     game = message;
-    showGame();
-    if (message.estado === 'carrera' && before.estado === 'cuenta') navigator.vibrate?.(200);
+    if (message.estado === 'carrera' && before.estado === 'cuenta') {
+      // La postura en que cada uno sostiene el celular al salir es su "recto".
+      helm.center(8);
+      quiet = 0;
+      navigator.vibrate?.(200);
+    }
     if (message.tiempo && !before.tiempo) navigator.vibrate?.([120, 80, 120, 80, 300]);
+    showGame();
   });
+  // Cada barco llega como [color, x, z, rumbo, velocidad].
+  socket.on('barcos', (list) => scene.setBoats(
+    list.map(([color, x, z, heading, speed]) => ({ color: COLORS[color], x, z, heading, speed })), game.color));
   socket.on('disconnect', (reason) => {
     setText($('conexion'), reason === 'io server disconnect' ? 'Este barco se abrió en otra pestaña.' : 'Sin conexión. Reintentando…');
   });
@@ -104,11 +119,15 @@ const ERRORS = {
   InsecureError: 'Este navegador no da acceso al micrófono. Abre el enlace en Safari o Chrome, con https.',
 };
 
+function showPlaying(on) {
+  playing = on;
+  $('inicio').hidden = on;
+  $('juego').hidden = $('escena').hidden = !on;
+}
+
 function fail(text) {
-  playing = false;
+  showPlaying(false);
   send(0, 0, true);
-  $('juego').hidden = true;
-  $('inicio').hidden = false;
   $('error').textContent = text;
   $('error').hidden = false;
   $('sinMicro').hidden = false;
@@ -137,11 +156,11 @@ $('sinMicro').addEventListener('click', play);
 function play() {
   connect();
   detector.recalibrate();
-  $('inicio').hidden = true;
-  $('juego').hidden = false;
+  showPlaying(true);
   $('girar').hidden = helm.available;
   $('soplarBoton').hidden = Boolean(audio);
-  playing = true;
+  $('boca').hidden = $('ajusteMicro').hidden = !audio;
+  resize();
   lastFrame = performance.now();
   showGame();
   keepAwake();
@@ -152,11 +171,10 @@ function play() {
 function showGame() {
   const g = game;
   document.documentElement.style.setProperty('--jugador', g.color ?? '#f2644b');
-  $('quien').hidden = !g.nombre;
+  $('quien').style.visibility = g.nombre ? '' : 'hidden';
   setText($('quien').lastElementChild, g.nombre ?? '');
   const resting = g.estado === 'sala' || g.estado === 'final';
-  $('ajustes').hidden = !resting && g.estado !== 'espera';
-  $('ajusteMicro').hidden = !audio;
+  $('ajustes').hidden = !resting;
   $('empezar').hidden = !(g.capitan && resting);
   $('empezar').textContent = g.estado === 'final' ? 'Otra carrera' : 'Empezar carrera';
 
@@ -170,21 +188,47 @@ function describe(g) {
   switch (g.estado) {
     case 'llena': return ['Sala llena', `Ya hay ${g.max} barcos. Entrarás si alguien se va.`];
     case 'espera': return ['Carrera en marcha', 'Entras en la próxima.'];
-    case 'sala': return ['Prueba a soplar', g.capitan
+    case 'sala': return [practiceStep(), g.capitan
       ? `${g.jugadores} de ${g.max} a bordo. Tú das la salida.`
       : `${g.jugadores} de ${g.max} a bordo. Esperando la salida.`];
-    case 'cuenta': return [String(g.cuenta), 'Mira la pantalla grande', true];
+    case 'cuenta': return [String(g.cuenta), 'Sostén el celular recto', true];
     case 'carrera':
-      if (g.tiempo) return [`¡Meta! ${g.puesto}.º`, g.tiempo];
-      if (g.reves) return ['Vas al revés', 'Da la vuelta'];
-      if (g.total === 1) return ['¡Sopla!', g.vueltas > 1 ? `Vuelta ${g.vuelta} de ${g.vueltas}` : 'Inclina para girar'];
-      return [`${g.puesto}.º`, g.vueltas > 1 ? `Vuelta ${g.vuelta} de ${g.vueltas}` : `de ${g.total}`, true];
-    case 'final': return g.tiempo ? [g.puesto === 1 && g.total > 1 ? '¡Ganaste!' : `${g.puesto}.º de ${g.total}`, g.tiempo] : ['No llegaste a la meta', 'La próxima sale mejor.'];
+      if (g.tiempo) return [`¡Meta! ${g.total > 1 ? `${g.puesto}.º` : ''}`, g.tiempo];
+      if (g.ayuda) return ['Te enderezamos', 'Sigue soplando'];
+      if (quiet > 3) return ['¡Sopla!', 'El barco avanza con cada soplido'];
+      if (g.total === 1) return ['', g.vueltas > 1 ? `Vuelta ${g.vuelta} de ${g.vueltas}` : ''];
+      return [`${g.puesto}.º`, g.vueltas > 1 ? `Vuelta ${g.vuelta} de ${g.vueltas}` : '', true];
+    case 'final': return g.tiempo
+      ? [g.puesto === 1 && g.total > 1 ? '¡Ganaste!' : g.total > 1 ? `${g.puesto}.º de ${g.total}` : '¡Llegaste!', g.tiempo]
+      : ['No llegaste a la meta', 'La próxima sale mejor.'];
     default: return ['Subiendo a bordo…', ''];
   }
 }
 
+// En la sala se practica: primero soplar, después girar.
+function practiceStep() {
+  if (audio && detector.calibrating) return 'Un segundo en silencio…';
+  if (practice.blow < 0.5) return audio ? 'Prueba a soplar' : 'Mantén el botón para soplar';
+  if (!practice.left || !practice.right) return helm.available ? 'Bien. Ahora inclina a los dos lados' : 'Bien. Ahora gira a los dos lados';
+  return '¡Listo para la carrera!';
+}
+
 // --- Bucle --------------------------------------------------------------------
+let sizes = { boat: 300, mouth: 700 };
+function resize() {
+  scene.resize();
+  map.resize(Math.min(innerWidth * 0.46, innerHeight * 0.2 * map.ratio, 210));
+}
+// El sitio libre entre el mapa y los textos cambia según lo que se muestre.
+function measure(dt) {
+  const gap = $('hueco').getBoundingClientRect();
+  const boat = gap.top + Math.max(gap.height * 0.5, 70);
+  const mouth = audio ? $('boca').getBoundingClientRect().top + 8 : innerHeight;
+  const ease = 1 - Math.exp(-dt / 0.25);
+  sizes = { boat: sizes.boat + (boat - sizes.boat) * ease, mouth: sizes.mouth + (mouth - sizes.mouth) * ease };
+}
+addEventListener('resize', () => { if (playing) resize(); });
+
 function frame(now) {
   if (!playing) return;
   const dt = Math.min(0.1, Math.max(0, now - lastFrame) / 1000);
@@ -199,32 +243,22 @@ function frame(now) {
   const steer = helm.read(dt);
   send(blow, steer);
 
-  if (audio && game.estado === 'sala') {
-    setText($('grande'), detector.calibrating ? 'Un segundo en silencio…' : blow > 0.7 ? '¡Qué pulmones!' : blow > 0.05 ? '¡Eso, sigue!' : 'Prueba a soplar');
+  if (game.estado === 'sala') {
+    if (blow > 0.1) practice.blow += dt;
+    practice.left ||= steer < -0.4;
+    practice.right ||= steer > 0.4;
+    setText($('grande'), practiceStep());
   }
-  sail += (blow - sail) * Math.min(1, dt * 10);
-  drawSail(sail, steer, now / 1000);
-  requestAnimationFrame(frame);
-}
+  const racing = game.estado === 'carrera' && !game.tiempo;
+  const wasQuiet = quiet > 3;
+  quiet = racing && blow < 0.05 ? quiet + dt : 0;
+  if (wasQuiet !== quiet > 3) showGame();
+  $('boca').classList.toggle('llama', blow < 0.05 && (quiet > 3 || (game.estado === 'sala' && practice.blow < 0.5 && !detector.calibrating)));
 
-function drawSail(v, steer, t) {
-  const flutter = (1 - v) * Math.sin(t * 3) * 3;
-  const edge = (y) => {
-    const arc = Math.sin(Math.PI * Math.min(1, Math.max(0, (y - 10) / 160))) ** 0.8;
-    return 66 + (28 + v * 108) * arc + flutter;
-  };
-  const band = (top, bottom) => {
-    let d = `M64 ${top}`;
-    for (let i = 0; i <= 16; i++) {
-      const y = top + ((bottom - top) * i) / 16;
-      d += `L${edge(y).toFixed(1)} ${y.toFixed(1)}`;
-    }
-    return `${d}L64 ${bottom}Z`;
-  };
-  $('tela').setAttribute('d', band(24, 156));
-  $('franja').setAttribute('d', band(72, 108));
-  $('giro').setAttribute('transform', `rotate(${(steer * 22).toFixed(1)} 100 185)`);
-  $('timon').firstElementChild.style.left = `${50 + steer * 46}%`;
+  measure(dt);
+  scene.draw(dt, blow ** 0.6, steer, sizes.boat, sizes.mouth);
+  map.draw(scene.boats.toSorted((a, b) => (a === scene.me) - (b === scene.me)), scene.me);
+  requestAnimationFrame(frame);
 }
 
 // --- Controles ----------------------------------------------------------------

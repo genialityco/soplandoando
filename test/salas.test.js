@@ -43,6 +43,9 @@ test('la pantalla recibe a los celulares de su sala y solo de su sala', async ()
   screen.emit('para', 'celular-1', { estado: 'sala' });
   assert.deepEqual(await next(phone, 'juego'), [{ estado: 'sala' }]);
 
+  screen.emit('barcos', [[0, 1.5, 2, 0.1, 3]]);
+  assert.deepEqual(await next(phone, 'barcos'), [[[0, 1.5, 2, 0.1, 3]]]);
+
   phone.close();
   assert.deepEqual(await next(screen, 'sale'), ['celular-1']);
 });

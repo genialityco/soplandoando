@@ -17,7 +17,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 button:focus-visible, input:focus-visible + span { outline: .2em solid var(--coral); outline-offset: .15em; }
 
 .panel {
-  position: fixed; left: 4vw; top: 50%; translate: 0 -50%; width: min(24em, 92vw); max-height: 94vh; overflow: auto;
+  position: fixed; left: 4vw; top: 50%; translate: 0 -50%; width: min(27em, 92vw); max-height: 94vh; overflow: auto;
   padding: 1.5em; background: var(--crema); color: var(--tinta); border-radius: 1.4em; display: grid; gap: 1.1em;
 }
 .panel h1 { font-size: 2.1em; line-height: 1; letter-spacing: -.02em; font-weight: 780; text-wrap: balance; }
@@ -35,6 +35,11 @@ legend { font-weight: 700; padding: 0; margin-bottom: .5em; }
 .opciones input:checked + span { background: var(--tinta); color: var(--crema); }
 
 .entrada { display: grid; grid-template-columns: 9.5em 1fr; gap: 1.1em; align-items: center; }
+.pasos { display: grid; grid-template-columns: 1fr 1fr; gap: .8em; }
+.pasos div { display: grid; grid-template-columns: 3.6em 1fr; gap: .5em; align-items: center; background: #0a343d; color: var(--crema); border-radius: .9em; padding: .6em; }
+.pasos svg { width: 100%; height: auto; display: block; }
+.pasos p { font-size: .82em; line-height: 1.25; }
+.pasos b { display: block; font-size: 1.15em; line-height: 1.1; margin-bottom: .2em; }
 #qr { aspect-ratio: 1; }
 #qr svg { display: block; width: 100%; height: auto; }
 #qr path[fill="#ffffff"] { fill: none; }
@@ -61,12 +66,17 @@ legend { font-weight: 700; padding: 0; margin-bottom: .5em; }
 .vista .sitio b { display: block; font-size: clamp(30px, 14cqmin, 110px); line-height: .85; font-weight: 800; letter-spacing: -.03em; }
 .vista .sitio span { font-weight: 650; font-size: clamp(12px, 4cqmin, 28px); }
 .vista .aviso { position: absolute; left: 50%; top: 34%; translate: -50% 0; white-space: nowrap; background: var(--tinta); border-radius: .5em; padding: .3em .7em; font-weight: 750; font-size: clamp(16px, 7cqmin, 56px); }
-#cuenta { position: fixed; inset: 0; display: grid; place-items: center; font-weight: 800; font-size: min(42vh, 42vw); line-height: 1; letter-spacing: -.04em; text-shadow: 0 .03em .2em #0a343d; pointer-events: none; }
+#cuenta { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; font-weight: 800; font-size: min(42vh, 42vw); line-height: 1; letter-spacing: -.04em; text-shadow: 0 .03em .2em #0a343d; pointer-events: none; }
+#cuenta p { font-size: clamp(18px, 3.4vmin, 44px); letter-spacing: 0; line-height: 1.2; font-weight: 700; background: var(--tinta); text-shadow: none; padding: .4em .9em; border-radius: .7em; }
 #mapa { position: fixed; translate: -50% -50%; background: #0a343dd9; border-radius: 1em; }
 #cronometro { position: fixed; translate: -50% -100%; background: #0a343dd9; padding: .3em .9em .1em; border-radius: .7em .7em 0 0; font-weight: 700; font-size: 1.3em; font-variant-numeric: tabular-nums; }
 #aviso { position: fixed; left: 50%; bottom: 4vh; translate: -50% 0; background: var(--tinta); padding: .7em 1.2em; border-radius: 1em; }
 @media (max-aspect-ratio: 1/1) { .panel { left: 50%; top: auto; bottom: 3vh; translate: -50% 0; } }
 @media (prefers-reduced-motion: no-preference) {
+  .aire path { stroke-dasharray: 10 14; animation: aire .7s linear infinite; }
+  @keyframes aire { to { stroke-dashoffset: -24; } }
+  .ladea { transform-box: fill-box; transform-origin: 50% 60%; animation: ladea 2.4s ease-in-out infinite alternate; }
+  @keyframes ladea { from { rotate: -24deg; } to { rotate: 24deg; } }
   #cuenta.late span { animation: late .9s ease-out; }
   @keyframes late { from { scale: 1.35; opacity: 0; } 25% { opacity: 1; } to { scale: 1; } }
 }
@@ -78,11 +88,11 @@ legend { font-weight: 700; padding: 0; margin-bottom: .5em; }
 <div id="vistas"></div>
 <canvas id="mapa" hidden></canvas>
 <div id="cronometro" hidden></div>
-<div id="cuenta" hidden><span></span></div>
+<div id="cuenta" hidden><span></span><p>Sopla por la parte de abajo del celular</p></div>
 
 <form class="panel" id="crear" hidden>
   <h1>Regata a soplidos</h1>
-  <p>Sopla para avanzar, inclina el celular para girar. Gana quien cruce antes la meta.</p>
+  <p>Sopla para avanzar, inclina el celular para girar. Gana quien cruce antes la meta. Cada vuelta dura entre 30 y 45 segundos.</p>
   <fieldset><legend>Jugadores</legend><div class="opciones" id="jugadores"></div></fieldset>
   <fieldset><legend>Vueltas</legend><div class="opciones" id="vueltas"></div></fieldset>
   <button class="principal">Crear sala</button>
@@ -96,6 +106,24 @@ legend { font-weight: 700; padding: 0; margin-bottom: .5em; }
       <p id="codigo"></p>
       <p id="url"></p>
     </div>
+  </div>
+  <div class="pasos">
+    <div><svg viewBox="0 0 120 130" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="38" y="4" width="44" height="78" rx="8" fill="#0f5f69" stroke="#fff1dc" stroke-width="3"/>
+        <path d="M60 22c8 8 8 22 5 30H55c-3-8-3-22 5-30z" fill="#d9a66c"/>
+        <path d="M44 40q16-22 32 0q-16-7-32 0z" fill="#f2644b"/>
+        <path d="M54 76h2M59 76h2M64 76h2" stroke="#fff1dc" stroke-width="3"/>
+        <g class="aire" stroke="#fff1dc" stroke-width="3.5"><path d="M52 110Q48 100 50 88"/><path d="M60 110V88"/><path d="M68 110Q72 100 70 88"/></g>
+        <path d="M44 120q8-7 16-3q8-4 16 3q-16 11-32 0z" fill="#f2644b"/>
+      </svg><p><b>Sopla por donde hablas</b>Abajo del celular, como en una llamada.</p></div>
+    <div><svg viewBox="0 0 120 130" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <g class="ladea">
+          <rect x="38" y="22" width="44" height="78" rx="8" fill="#0f5f69" stroke="#fff1dc" stroke-width="3"/>
+          <path d="M60 42c8 8 8 22 5 30H55c-3-8-3-22 5-30z" fill="#d9a66c"/>
+          <path d="M44 60q16-22 32 0q-16-7-32 0z" fill="#f2644b"/>
+        </g>
+        <path d="M22 48q-9 14-3 30m-6-7l6 8l7-7M98 48q9 14 3 30m6-7l-6 8l-7-7" stroke="#f2644b" stroke-width="4"/>
+      </svg><p><b>Inclínalo para girar</b>A los lados, mirando aquí.</p></div>
   </div>
   <ul id="lista"></ul>
   <button class="principal" id="empezar"></button>

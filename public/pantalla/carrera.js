@@ -5,14 +5,18 @@ export const COLORS = ['#e9523a', '#2757c8', '#f0ae1f', '#2c9a5e', '#8344d6', '#
 export const MAX_PLAYERS = COLORS.length;
 
 export const RULES = {
-  push: 4.2,            // empuje de un soplido al máximo
-  drag: 0.2,            // freno proporcional a la velocidad
-  dragFast: 0.022,      // freno extra cuando va rápido
-  turn: 1.05,           // giro máximo, en radianes por segundo
-  turnStill: 0.4,       // parte de ese giro disponible casi parado
+  push: 4.8,            // empuje de un soplido al máximo
+  softBlow: 0.6,        // menor que 1: un soplido suave ya empuja bastante
+  drag: 0.05,           // freno proporcional a la velocidad: bajo, para deslizarse entre soplidos
+  dragFast: 0.032,      // freno extra cuando va rápido
+  turn: 1.15,           // giro máximo, en radianes por segundo
+  turnStill: 0.6,       // parte de ese giro disponible casi parado
+  edgeTurn: 2.4,        // las boyas enderezan más rápido de lo que gira el timón
+  rescueAfter: 1.5,     // segundos trabado (o al revés) antes de ayudar
+  lostAfter: 4,         // segundos soplando sin ganar terreno, por ejemplo en círculos
   boatRadius: 2.5,
   countdown: 3,
-  lateSeconds: 45,      // margen para los demás cuando llega el primero
+  lateSeconds: 25,      // margen para los demás cuando llega el primero
   leaveSeconds: 8,      // tiempo para reconectar antes de perder el sitio
 };
 
@@ -21,10 +25,12 @@ const approach = (from, to, dt, tau) => from + (to - from) * (1 - Math.exp(-dt /
 export const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // --- Circuito -----------------------------------------------------------------
+// Corto a propósito: soplar cansa. Las curvas deben ser más abiertas que media
+// pista, o los barcos se atascarían en la esquina interior (hay una prueba).
 const SHAPE = [
-  [0, 46], [45, 48], [82, 34], [86, -4], [56, -24], [24, -10], [-2, -16],
-  [-20, -44], [-58, -50], [-86, -26], [-72, 4], [-84, 30], [-48, 48],
-].map(([x, z]) => [x * 0.9, z * 0.9]);
+  [0, 30], [26, 30], [45, 16], [42, -8], [22, -18],
+  [0, -14], [-22, -22], [-43, -14], [-46, 10], [-27, 28],
+].map(([x, z]) => [x * 0.87, z * 0.87]);
 
 export class Circuit {
   constructor(shape = SHAPE, width = 19) {
@@ -138,7 +144,7 @@ export class Race {
       connected: true, leftAt: 0, racing: false,
       blow: 0, steer: 0, wind: 0,
       x: 0, z: 0, vx: 0, vz: 0, heading: 0, speed: 0,
-      progress: 0, finish: null, wrongWay: 0, edge: false,
+      progress: 0, finish: null, wrongWay: 0, stuck: 0, lost: 0, best: 0, rescue: false, idle: 0, edge: false,
     };
     this.players.set(id, player);
     if (this.state === 'sala') this.placeOnGrid();
@@ -166,7 +172,7 @@ export class Race {
       const inRow = Math.min(4, list.length - row * 4);
       const s = -6 - row * 9;
       const { x, z, heading } = this.circuit.at(s, ((i % 4) - (inRow - 1) / 2) * 4.2);
-      Object.assign(p, { x, z, heading, vx: 0, vz: 0, speed: 0, progress: s, finish: null, wrongWay: 0, edge: false, racing: true });
+      Object.assign(p, { x, z, heading, vx: 0, vz: 0, speed: 0, progress: s, finish: null, wrongWay: 0, stuck: 0, lost: 0, best: s, rescue: false, idle: 0, edge: false, racing: true });
     });
   }
 
@@ -226,7 +232,9 @@ export class Race {
       const auto = p.bot || p.finish !== null;
       let { blow, steer } = p;
       if (auto && racing) ({ blow, steer } = this.autopilot(p));
+      blow **= RULES.softBlow;
       p.wind = approach(p.wind, blow, dt, blow > p.wind ? 0.1 : 0.45);
+      p.idle = racing && p.wind < 0.08 && p.speed < 2 ? p.idle + dt : 0;
       if (racing) this.move(p, steer, dt);
     }
     if (racing) this.separate(boats);
@@ -236,7 +244,7 @@ export class Race {
   // Lo usan los barcos de prueba y los que ya llegaron a la meta.
   autopilot(p) {
     const wobble = p.bot ? Math.sin(this.clock * 0.7 + p.color.charCodeAt(2)) : 0;
-    const target = this.circuit.at(p.progress + 11, wobble * 4);
+    const target = this.circuit.at(p.progress + 8, wobble * 4);
     const want = Math.atan2(-(target.x - p.x), -(target.z - p.z));
     const pace = p.finish !== null ? 0.18 : 0.5 + 0.35 * Math.sin(this.clock * 1.1 + p.color.charCodeAt(1) * 2);
     return { blow: pace, steer: clamp(-wrapAngle(want - p.heading) * 2.2, -1, 1) };
@@ -244,7 +252,16 @@ export class Race {
 
   move(p, steer, dt) {
     const { circuit } = this;
-    p.heading = wrapAngle(p.heading - steer * RULES.turn
+    const before = p.progress;
+    let turn = RULES.turn;
+    if (p.rescue) { // el barco se endereza solo hacia la pista
+      const ahead = circuit.at(p.progress + 9);
+      const off = wrapAngle(Math.atan2(-(ahead.x - p.x), -(ahead.z - p.z)) - p.heading);
+      steer = clamp(-off * 3, -1, 1);
+      turn = RULES.edgeTurn;
+      if (Math.abs(off) < 0.25) Object.assign(p, { rescue: false, stuck: 0, lost: 0, wrongWay: 0 });
+    }
+    p.heading = wrapAngle(p.heading - steer * turn
       * (RULES.turnStill + (1 - RULES.turnStill) * Math.min(1, p.speed / 5)) * dt);
 
     // Velocidad hacia delante y deriva lateral, que el agua frena enseguida.
@@ -269,14 +286,22 @@ export class Race {
       if (out > 0) { p.vx += c.tz * out * Math.sign(side); p.vz -= c.tx * out * Math.sign(side); }
       const keep = Math.exp(-0.7 * dt);
       p.vx *= keep; p.vz *= keep;
-      const ahead = fx * c.tx + fz * c.tz >= -0.2 ? c.heading : c.heading + Math.PI;
-      p.heading = wrapAngle(p.heading + clamp(wrapAngle(ahead - p.heading), -1.3 * dt, 1.3 * dt));
+      // Siempre hacia delante y un poco hacia dentro: nunca contra el jugador
+      // que intenta volver a la pista.
+      const inward = c.heading + Math.sign(side) * 0.2;
+      p.heading = wrapAngle(p.heading + clamp(wrapAngle(inward - p.heading), -RULES.edgeTurn * dt, RULES.edgeTurn * dt));
     }
     p.progress = s;
     p.speed = Math.hypot(p.vx, p.vz);
 
     const t = circuit.at(s);
-    p.wrongWay = p.speed > 0.8 && fx * t.tx + fz * t.tz < -0.3 ? p.wrongWay + dt : 0;
+    const facing = fx * t.tx + fz * t.tz;
+    p.wrongWay = facing < -0.3 ? p.wrongWay + dt : 0;
+    // Soplar sin avanzar: está trabado contra las boyas o contra otro barco.
+    const blocked = p.wind > 0.2 && (s - before) / dt < 0.7;
+    p.stuck = blocked ? p.stuck + dt : Math.max(0, p.stuck - dt * 2);
+    if (s > p.best + 3) { p.best = s; p.lost = 0; } else if (p.wind > 0.2) p.lost += dt;
+    if (p.stuck > RULES.rescueAfter || p.wrongWay > RULES.rescueAfter || p.lost > RULES.lostAfter) p.rescue = true;
   }
 
   // Choques: se empujan entre sí sin perder casi velocidad.

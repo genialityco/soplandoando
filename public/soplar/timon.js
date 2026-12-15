@@ -21,6 +21,7 @@ export class Helm {
   constructor() {
     this.available = false;
     this.tilt = 0;
+    this.posture = 0; // inclinación media del último par de segundos
     this.neutral = 0;
     this.pressed = 0; // botones de repuesto: -1, 0 o 1
     this.smooth = 0;
@@ -44,9 +45,12 @@ export class Helm {
     });
   }
 
-  center() { this.neutral = Math.max(-25, Math.min(25, this.tilt)); }
+  // Toma la postura actual como "recto". En la salida el margen es pequeño: si
+  // alguien ya está girando, no debe perder el giro hacia ese lado.
+  center(limit = 20) { this.neutral = Math.max(-limit, Math.min(limit, this.posture)); }
 
   read(dt) {
+    this.posture += (this.tilt - this.posture) * (1 - Math.exp(-dt / 0.8));
     const target = this.pressed || (this.available ? steerFromTilt(this.tilt - this.neutral) : 0);
     this.smooth += (target - this.smooth) * (1 - Math.exp(-dt / 0.06));
     return Math.abs(this.smooth) < 0.01 ? 0 : this.smooth;

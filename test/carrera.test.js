@@ -10,12 +10,12 @@ const run = (race, seconds, each) => {
 };
 
 test('el circuito es cerrado, sin tramos que se toquen', () => {
-  assert.ok(circuit.length > 300 && circuit.length < 600, `largo ${circuit.length}`);
+  assert.ok(circuit.length > 180 && circuit.length < 260, `largo ${circuit.length}`);
   const { points, count, step, width } = circuit;
   for (let i = 0; i < count; i += 4) {
     for (let j = i; j < count; j += 4) {
       const along = Math.min(j - i, count - (j - i)) * step;
-      if (along < width * 2.5) continue;
+      if (along < width * 3) continue;
       const d = Math.hypot(points[i].x - points[j].x, points[i].z - points[j].z);
       assert.ok(d > width + 4, `tramos ${i} y ${j} a ${d.toFixed(1)} m`);
     }
@@ -68,7 +68,7 @@ test('una carrera con ocho barcos termina y da una clasificación', () => {
   assert.equal(race.state, 'final');
   const ranking = race.ranking();
   assert.equal(ranking[0].id, 'ana');
-  assert.ok(ranking[0].finish > 60, `llegó en ${ranking[0].finish}`);
+  assert.ok(ranking[0].finish > 40, `llegó en ${ranking[0].finish}`);
   console.log(`  2 vueltas: primero ${ranking[0].finish.toFixed(0)} s, fin ${seconds.toFixed(0)} s`);
 });
 
@@ -85,16 +85,66 @@ test('soplar sin girar no termina la carrera más rápido que conducir', () => {
   assert.ok(good < lazy * 0.9);
 });
 
-test('dar la vuelta hacia atrás no cuenta como vuelta', () => {
+test('las curvas son más abiertas que media pista', () => {
+  const { points, count, step, width } = circuit;
+  for (let i = 0; i < count; i++) {
+    const a = points[i], b = points[(i + 4) % count];
+    const bend = Math.abs(Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz));
+    assert.ok(bend * (width / 2) < 4 * step, `curva muy cerrada en el metro ${Math.round(i * step)}`);
+  }
+});
+
+// Choca en todo el circuito, por los dos lados y en todos los ángulos.
+function crashes(steer, blow, limit) {
+  let worst = 0;
+  for (let s = 4; s < circuit.length - 30; s += 7) {
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < 12; k++) {
+        const race = new Race(circuit, { max: 1 });
+        const p = race.join('ana', 'Ana');
+        race.state = 'carrera';
+        const spot = circuit.at(s, side * (circuit.width / 2 - 1.5));
+        Object.assign(p, { x: spot.x, z: spot.z, heading: spot.heading + (k * Math.PI) / 6, progress: s, best: s });
+        let t = 0;
+        for (; t < limit && p.progress < s + 12; t += DT) { race.control('ana', blow(t), steer(race, p)); race.step(DT); }
+        assert.ok(t < limit, `trabado en el metro ${s}, lado ${side}, ángulo ${k * 30}`);
+        worst = Math.max(worst, t);
+      }
+    }
+  }
+  return worst;
+}
+test('ningún choque deja el barco trabado', () => {
+  const puffs = (t) => (t % 3 < 1.5 ? 0.6 : 0);
+  console.log(`  peor caso girando bien: ${crashes((race, p) => race.autopilot(p).steer, puffs, 10).toFixed(1)} s`);
+  console.log(`  peor caso sin girar: ${crashes(() => 0, puffs, 15).toFixed(1)} s`);
+});
+
+test('quien queda al revés vuelve solo al sentido correcto, y lo andado atrás no cuenta', () => {
   const race = new Race(circuit, { max: 1 });
   const p = race.join('ana', 'Ana');
   race.start();
   run(race, RULES.countdown + 0.1);
   p.heading += Math.PI;
-  run(race, 20, () => race.control('ana', 1, 0));
-  assert.ok(p.progress < -20);
-  assert.ok(p.wrongWay > 1);
+  run(race, 1, () => race.control('ana', 1, 0));
+  assert.ok(p.progress < p.best);
+  run(race, 8, () => race.control('ana', 1, 0));
+  assert.ok(p.progress > 10);
   assert.equal(p.finish, null);
+});
+
+test('una vuelta no agota: se sopla menos de 20 segundos', () => {
+  const race = new Race(circuit, { max: 1 });
+  const p = race.join('ana', 'Ana');
+  race.start();
+  let blown = 0;
+  run(race, 120, (t) => {
+    const blow = t % 3 < 1.2 ? 0.6 : 0;
+    if (blow && race.state === 'carrera') blown += DT;
+    race.control('ana', blow, race.autopilot(p).steer);
+  });
+  console.log(`  a soplidos normales: vuelta de ${p.finish.toFixed(0)} s, soplando ${blown.toFixed(0)} s`);
+  assert.ok(blown < 20 && p.finish < 45);
 });
 
 test('si todos se van, la pantalla vuelve a la sala', () => {

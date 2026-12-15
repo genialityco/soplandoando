@@ -5,8 +5,8 @@ Carrera de barcos en una pantalla grande. Cada persona escanea el QR con su celu
 1. En la pantalla se elige el número de jugadores (1 a 8) y las vueltas (1 a 3), y se crea la sala.
 2. Cada celular entra con su nombre. En la sala se puede probar el soplido y el timón.
 3. Da la salida la pantalla o el primer jugador que entró, desde su celular.
-4. En carrera la pantalla se divide: una cámara por barco. Las boyas frenan, no eliminan.
-5. Cuando llega el primero, los demás tienen 45 segundos para terminar.
+4. En carrera la pantalla se divide: una cámara por barco. Las boyas frenan, no eliminan, y si un barco queda trabado o al revés se endereza solo.
+5. Cuando llega el primero, los demás tienen 25 segundos para terminar.
 
 ## Arrancar
 
@@ -48,6 +48,7 @@ Otras variables: `LAN_IP` (si el PC tiene varias redes), `HTTP_PORT`, `HTTPS_POR
 | Sensibilidad y umbrales del soplido | `CONFIG` en `public/soplar/detector.js` |
 | Empuje, freno, giro y tiempos de carrera | `RULES` en `public/pantalla/carrera.js` |
 | Forma y ancho del circuito | `SHAPE` y `Circuit` en `public/pantalla/carrera.js` |
+| Dibujo del celular (barco, viento, pista) | `public/soplar/escena.js` |
 | Grados de inclinación para girar | `public/soplar/timon.js` |
 | Olas | `WAVES` en `public/pantalla/mar.js` |
 | Barco (o cambiarlo por un GLB) | `public/pantalla/barco.js` |

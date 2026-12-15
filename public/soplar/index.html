@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f4a55">
+<meta name="theme-color" content="#0f5f69">
 <title>Regata a soplidos</title>
 <link rel="icon" href="data:,">
 <style>
 @font-face { font-family: Bricolage; src: url(/vendor/bricolage.woff2) format('woff2'); font-weight: 200 800; }
-:root { --mar: #0f4a55; --hondo: #0a343d; --crema: #fff1dc; --coral: #f2644b; --suave: #a9cdcc; --jugador: #f2644b; }
+:root { --mar: #0f4a55; --hondo: #0a343d; --crema: #fff1dc; --coral: #f2644b; --suave: #b9d6d4; --jugador: #f2644b; }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
@@ -17,86 +17,139 @@ body {
   background: linear-gradient(var(--mar), var(--hondo)) fixed;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none;
 }
-main {
-  min-height: 100dvh; max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;
-  padding: calc(20px + env(safe-area-inset-top)) 24px calc(20px + env(safe-area-inset-bottom));
-}
-section { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
-h1 { font-size: 2.5rem; line-height: 1.02; font-weight: 750; letter-spacing: -.02em; text-wrap: balance; }
-p, li { font-size: 1.06rem; line-height: 1.4; color: var(--suave); text-wrap: pretty; }
-ul { padding-left: 1.1em; display: grid; gap: 6px; }
-li b { color: var(--crema); }
 button { font: inherit; color: inherit; border: 0; border-radius: 16px; min-height: 56px; padding: 0 22px; cursor: pointer; touch-action: manipulation; }
-button:focus-visible, input:focus-visible { outline: 3px solid var(--crema); outline-offset: 3px; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--crema); outline-offset: 3px; }
 .principal { background: var(--coral); color: #2b0d07; font-size: 1.2rem; font-weight: 700; }
 .principal:disabled { opacity: .6; }
-.secundario { background: #ffffff1c; font-weight: 600; }
+.secundario { background: var(--hondo); font-weight: 600; }
 label { display: grid; gap: 8px; font-weight: 600; }
 input[type=text] { font: inherit; font-size: 1.2rem; min-height: 56px; width: 100%; padding: 0 16px; border-radius: 16px; border: 2px solid #ffffff40; background: #0000002e; color: var(--crema); -webkit-user-select: text; user-select: text; }
 input[type=range] { width: 100%; accent-color: var(--coral); height: 32px; }
-.error { background: #2b0d0780; border-radius: 14px; padding: 14px 16px; color: var(--crema); }
+
+#inicio {
+  min-height: 100dvh; max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 16px;
+  padding: calc(20px + env(safe-area-inset-top)) 24px calc(20px + env(safe-area-inset-bottom));
+}
+#inicio h1 { font-size: 2.3rem; line-height: 1.02; font-weight: 750; letter-spacing: -.02em; text-wrap: balance; }
+#inicio p { line-height: 1.4; color: var(--suave); text-wrap: pretty; }
+.pasos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pasos figure { background: var(--hondo); border-radius: 18px; padding: 12px 14px 14px; display: grid; gap: 8px; align-content: start; }
+.pasos svg { width: 100%; height: auto; display: block; }
+.pasos figcaption { line-height: 1.3; color: var(--suave); font-size: .98rem; }
+.pasos b { display: block; color: var(--crema); font-size: 1.12rem; }
+.error { background: #2b0d0780; border-radius: 14px; padding: 14px 16px; }
+#inicio .error { color: var(--crema); }
+.letra { font-size: .88rem; }
+
+#escena { position: fixed; inset: 0; width: 100%; height: 100%; }
+#juego {
+  position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px calc(8px + env(safe-area-inset-bottom));
+}
+#juego > * { max-width: 420px; }
+#arriba { width: 100%; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+#quien { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 1.1rem; background: var(--hondo); padding: 8px 14px 8px 10px; border-radius: 99px; min-width: 0; }
+#quien i { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--jugador); box-shadow: 0 0 0 2px var(--crema); }
+#quien span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mapa { flex: none; background: #0a343dd9; border-radius: 16px; }
+#hueco { flex: 1; min-height: 120px; width: 100%; }
+#panel { width: 100%; display: grid; gap: 10px; text-align: center; }
+#grande { font-size: clamp(1.8rem, 9vw, 2.5rem); line-height: 1.02; font-weight: 780; letter-spacing: -.02em; text-wrap: balance; text-shadow: 0 2px 14px #0a343d; }
+#grande.enorme { font-size: 5rem; line-height: .9; }
+#detalle { font-size: 1.08rem; line-height: 1.35; font-weight: 600; text-shadow: 0 1px 8px #0a343d; min-height: 1.35em; }
 .fila { display: flex; gap: 12px; }
 .fila button { flex: 1; padding: 0 12px; }
-
-#quien { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; font-size: 1.15rem; }
-#quien i { width: 20px; height: 20px; border-radius: 50%; background: var(--jugador); box-shadow: 0 0 0 2px var(--crema); }
-#grande { text-align: center; font-size: clamp(2rem, 11vw, 2.9rem); line-height: 1; font-weight: 780; letter-spacing: -.02em; text-wrap: balance; min-height: 2em; display: grid; place-items: center; }
-#grande.enorme { font-size: 6rem; min-height: 1em; }
-#detalle { text-align: center; min-height: 1.4em; }
-.vela { width: min(62vw, 32dvh, 260px); margin: 0 auto; display: block; overflow: visible; }
-#timon { position: relative; height: 14px; border-radius: 7px; background: #ffffff24; margin: 4px 0 8px; }
-#timon::before { content: ''; position: absolute; left: 50%; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: #ffffff70; }
-#timon i { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; border-radius: 50%; background: var(--crema); }
 .mantener { touch-action: none; }
-#girar button { min-height: 76px; font-size: 1.1rem; }
-#conexion { font-size: .95rem; text-align: center; min-height: 1.4em; }
+#girar button { min-height: 72px; font-size: 1.1rem; }
+#ajustes { background: var(--hondo); border-radius: 16px; text-align: left; }
+#ajustes summary { padding: 14px 16px; font-weight: 600; cursor: pointer; }
+#ajustes div { display: grid; gap: 12px; padding: 0 16px 16px; }
+#ajustes button { background: #ffffff1c; }
+#boca { display: grid; justify-items: center; gap: 2px; font-weight: 700; font-size: 1.02rem; padding: 6px 18px 4px; border-radius: 16px; text-shadow: 0 1px 8px #0a343d; }
+#boca svg { width: 40px; height: 20px; }
+#boca.llama { background: var(--crema); color: var(--hondo); text-shadow: none; }
+#conexion { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); text-align: center; background: var(--hondo); font-size: .95rem; }
+#conexion:empty { display: none; }
+@media (max-height: 640px) { #grande.enorme { font-size: 3.6rem; } }
+@media (prefers-reduced-motion: no-preference) {
+  .aire path { stroke-dasharray: 10 14; animation: aire .7s linear infinite; }
+  @keyframes aire { to { stroke-dashoffset: -24; } }
+  .ladea { transform-box: fill-box; transform-origin: 50% 60%; animation: ladea 2.4s ease-in-out infinite alternate; }
+  @keyframes ladea { from { rotate: -24deg; } to { rotate: 24deg; } }
+  #boca.llama svg { animation: sube .8s ease-in-out infinite alternate; }
+  @keyframes sube { to { translate: 0 -5px; } }
+}
 </style>
 </head>
 <body>
-<main>
-  <section id="inicio">
-    <h1>Regata a soplidos</h1>
-    <ul>
-      <li><b>Sopla</b> hacia la parte de abajo del celular para avanzar.</li>
-      <li><b>Inclínalo</b> a los lados para girar.</li>
-      <li>Mira la pantalla grande, no el celular.</li>
-    </ul>
-    <label>Tu nombre
-      <input type="text" id="nombre" maxlength="12" autocomplete="nickname" autocapitalize="words" enterkeyhint="done">
-    </label>
-    <p class="error" id="error" role="alert" hidden></p>
-    <button class="principal" id="entrar">Subir a mi barco</button>
-    <button class="secundario" id="sinMicro" hidden>Jugar sin micrófono</button>
-    <p>Te pediremos el micrófono y el sensor de movimiento. El sonido se analiza en tu celular: no se graba ni se envía.</p>
-  </section>
+<section id="inicio">
+  <h1>Tu soplido mueve el barco</h1>
+  <div class="pasos">
+    <figure>
+      <svg viewBox="0 0 120 130" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="38" y="4" width="44" height="78" rx="8" fill="#0f5f69" stroke="#fff1dc" stroke-width="3"/>
+        <path d="M60 22c8 8 8 22 5 30H55c-3-8-3-22 5-30z" fill="#d9a66c"/>
+        <path d="M44 40q16-22 32 0q-16-7-32 0z" fill="#f2644b"/>
+        <path d="M54 76h2M59 76h2M64 76h2" stroke="#fff1dc" stroke-width="3"/>
+        <g class="aire" stroke="#fff1dc" stroke-width="3.5"><path d="M52 110Q48 100 50 88"/><path d="M60 110V88"/><path d="M68 110Q72 100 70 88"/></g>
+        <path d="M44 120q8-7 16-3q8-4 16 3q-16 11-32 0z" fill="#f2644b"/>
+      </svg>
+      <figcaption><b>Sopla por donde hablas</b> La parte de abajo del celular, como en una llamada. Cada soplido empuja el barco.</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 120 130" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <g class="ladea">
+          <rect x="38" y="22" width="44" height="78" rx="8" fill="#0f5f69" stroke="#fff1dc" stroke-width="3"/>
+          <path d="M60 42c8 8 8 22 5 30H55c-3-8-3-22 5-30z" fill="#d9a66c"/>
+          <path d="M44 60q16-22 32 0q-16-7-32 0z" fill="#f2644b"/>
+        </g>
+        <path d="M22 48q-9 14-3 30m-6-7l6 8l7-7M98 48q9 14 3 30m6-7l-6 8l-7-7" stroke="#f2644b" stroke-width="4"/>
+      </svg>
+      <figcaption><b>Inclínalo para girar</b> A la izquierda o a la derecha. Mira la pantalla grande.</figcaption>
+    </figure>
+  </div>
+  <p>No hace falta soplar sin parar: sopla, respira y deja que el barco se deslice.</p>
+  <label>Tu nombre
+    <input type="text" id="nombre" maxlength="12" autocomplete="nickname" autocapitalize="words" enterkeyhint="done">
+  </label>
+  <p class="error" id="error" role="alert" hidden></p>
+  <button class="principal" id="entrar">Subir a mi barco</button>
+  <button class="secundario" id="sinMicro" hidden>Jugar sin micrófono</button>
+  <p class="letra">Te pediremos el micrófono y el sensor de movimiento. El sonido se analiza en tu celular: no se graba ni se envía.</p>
+</section>
 
-  <section id="juego" hidden>
+<canvas id="escena" hidden></canvas>
+<section id="juego" hidden>
+  <div id="arriba">
     <p id="quien"><i></i><span></span></p>
-    <svg class="vela" viewBox="0 0 200 190" aria-hidden="true">
-      <g id="giro">
-        <path d="M60 14V184" stroke="#e9c79c" stroke-width="6" stroke-linecap="round"/>
-        <path id="tela" fill="#fff1dc"/>
-        <path id="franja" fill="var(--jugador)"/>
-      </g>
-    </svg>
+    <canvas id="mapa"></canvas>
+  </div>
+  <div id="hueco"></div>
+  <div id="panel">
     <div id="grande" aria-live="polite"></div>
     <p id="detalle"></p>
-    <div id="timon" aria-hidden="true"><i></i></div>
+    <button class="principal" id="empezar" hidden></button>
     <div class="fila" id="girar" hidden>
       <button class="secundario mantener" id="izquierda">◀ Izquierda</button>
       <button class="secundario mantener" id="derecha">Derecha ▶</button>
     </div>
     <button class="secundario mantener" id="soplarBoton" hidden>Mantén para soplar</button>
-    <button class="principal" id="empezar" hidden></button>
-    <div id="ajustes">
-      <label id="ajusteMicro">Sensibilidad al soplido
-        <input type="range" id="sensibilidad" min="-12" max="12" step="1" value="0">
-      </label>
-      <div class="fila"><button class="secundario" id="recalibrar">Recalibrar micrófono y timón</button></div>
-    </div>
-  </section>
-  <p id="conexion" role="status"></p>
-</main>
+    <details id="ajustes">
+      <summary>¿No responde bien? Ajústalo</summary>
+      <div>
+        <label id="ajusteMicro">Sensibilidad al soplido
+          <input type="range" id="sensibilidad" min="-12" max="12" step="1" value="0">
+        </label>
+        <button id="recalibrar">Recalibrar micrófono y timón</button>
+      </div>
+    </details>
+  </div>
+  <div id="boca">
+    <svg viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 15L20 5l12 10"/></svg>
+    <span>Sopla aquí, por donde hablas</span>
+  </div>
+</section>
+<p id="conexion" role="status"></p>
 <script src="/vendor/socket.io.min.js"></script>
 <script type="module" src="soplar.js"></script>
 </body>

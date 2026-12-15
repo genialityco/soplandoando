@@ -87,6 +87,11 @@ function connectScreen(socket, room, id) {
 
   // Mensaje de la pantalla a un celular concreto.
   socket.on('para', (phoneId, message) => room.phones.get(phoneId)?.emit('juego', message));
+  // Posiciones de los barcos, para todos. Si alguna se pierde, llega la siguiente.
+  socket.on('barcos', (list) => {
+    if (!Array.isArray(list)) return;
+    for (const phone of room.phones.values()) phone.volatile.emit('barcos', list);
+  });
   socket.on('disconnect', () => {
     if (room.screen !== socket) return;
     room.screen = null;

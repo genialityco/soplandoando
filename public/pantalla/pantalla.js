@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { createBoat } from './barco.js';
-import { Circuit, MAX_PLAYERS, Race } from './carrera.js';
+import { Circuit, COLORS, MAX_PLAYERS, Race } from './carrera.js';
 import { createScenery, createSky, createSpray, createWind } from './entorno.js';
+import { createMap } from './mapa.js';
 import { createWater } from './mar.js';
 import { ChaseCamera, gridFor, LobbyCamera } from './vistas.js';
 
@@ -135,7 +136,7 @@ function tellPhones() {
       else {
         Object.assign(message, { puesto: ranking.indexOf(p) + 1, total: ranking.length });
         if (p.finish !== null) message.tiempo = formatTime(p.finish);
-        else Object.assign(message, { vuelta: race.lapOf(p), vueltas: race.laps, reves: p.wrongWay > 1.2 });
+        else Object.assign(message, { vuelta: race.lapOf(p), vueltas: race.laps, ayuda: p.rescue });
       }
     }
     const text = JSON.stringify(message);
@@ -143,6 +144,14 @@ function tellPhones() {
     sent.set(id, text);
     socket.emit('para', id, message);
   }
+}
+
+// Posiciones de todos, para que cada celular dibuje su barco, la pista y el mapa.
+function sharePositions() {
+  if (!socket?.connected || !present.size) return;
+  const round = (n, d) => Math.round(n * d) / d;
+  socket.volatile.emit('barcos', [...race.players.values()].filter((p) => p.racing)
+    .map((p) => [COLORS.indexOf(p.color), round(p.x, 10), round(p.z, 10), round(p.heading, 100), round(p.speed, 10)]));
 }
 
 // --- Botones y teclado ----------------------------------------------------------
@@ -251,15 +260,11 @@ function layout(views) {
   return cells;
 }
 
-const map = $('mapa').getContext('2d');
-const bounds = circuit.points.reduce((b, p) => ({
-  x0: Math.min(b.x0, p.x), x1: Math.max(b.x1, p.x), z0: Math.min(b.z0, p.z), z1: Math.max(b.z1, p.z),
-}), { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity });
-let mapScale = 1;
+const map = createMap($('mapa'), circuit);
 
 // El mapa va en el hueco libre, en el cruce de las vistas o en una esquina.
 function placeMap(cols, rows, emptyCell) {
-  const ratio = (bounds.x1 - bounds.x0 + 30) / (bounds.z1 - bounds.z0 + 30);
+  const { ratio } = map;
   let width = Math.min(innerWidth * 0.17, innerHeight * 0.3 * ratio);
   let x, y;
   if (cols * rows === 1) {
@@ -277,39 +282,9 @@ function placeMap(cols, rows, emptyCell) {
     if (cols === 1) x = innerWidth - width / 2 - 8;
   }
   const height = width / ratio;
-  Object.assign($('mapa').style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
+  Object.assign($('mapa').style, { left: `${x}px`, top: `${y}px` });
+  map.resize(width);
   Object.assign($('cronometro').style, { left: `${x}px`, top: `${y - height / 2 + 1}px` });
-  $('mapa').width = width * devicePixelRatio;
-  $('mapa').height = height * devicePixelRatio;
-  mapScale = $('mapa').width / (bounds.x1 - bounds.x0 + 30);
-}
-
-function drawMap(players) {
-  map.setTransform(1, 0, 0, 1, 0, 0);
-  map.clearRect(0, 0, $('mapa').width, $('mapa').height);
-  map.setTransform(mapScale, 0, 0, mapScale, (15 - bounds.x0) * mapScale, (15 - bounds.z0) * mapScale);
-  map.beginPath();
-  for (const p of circuit.points) map.lineTo(p.x, p.z);
-  map.closePath();
-  map.lineJoin = 'round';
-  map.lineWidth = 11;
-  map.strokeStyle = '#3d7f88';
-  map.stroke();
-  const a = circuit.at(0, -8), b = circuit.at(0, 8);
-  map.beginPath();
-  map.moveTo(a.x, a.z);
-  map.lineTo(b.x, b.z);
-  map.lineWidth = 3;
-  map.strokeStyle = '#fff1dc';
-  map.stroke();
-  for (const p of players) {
-    map.beginPath();
-    map.arc(p.x, p.z, 5.5, 0, 7);
-    map.fillStyle = p.color;
-    map.fill();
-    map.lineWidth = 1.6;
-    map.stroke();
-  }
 }
 
 function updateHuds(views, ranking) {
@@ -320,7 +295,8 @@ function updateHuds(views, ranking) {
     setText(hud.lap, race.laps > 1 ? `Vuelta ${race.lapOf(p)} de ${race.laps}` : '');
     const note = p.finish !== null ? `¡Meta! ${formatTime(p.finish)}`
       : !p.connected ? 'Sin conexión'
-      : p.wrongWay > 1.2 ? 'Vas al revés' : '';
+      : p.rescue ? 'Enderezando…'
+      : p.idle > 3 ? 'Sopla para avanzar' : '';
     setText(hud.note, note);
     hud.note.hidden = !note;
   }
@@ -460,7 +436,7 @@ renderer.setAnimationLoop(() => {
   $('mapa').hidden = !views.length;
 
   if (views.length) {
-    drawMap(ranking.toReversed());
+    map.draw(ranking.toReversed());
     for (const cell of cells) {
       const chaser = chaserFor(cell.p);
       chaser.update(cell.p, (cell.w * innerWidth) / (cell.h * innerHeight), dt);
@@ -478,7 +454,7 @@ renderer.setAnimationLoop(() => {
   }
 
   sinceTold += dt;
-  if (sinceTold > 0.2) { sinceTold = 0; tellPhones(); }
+  if (sinceTold > 0.1) { sinceTold = 0; tellPhones(); sharePositions(); }
 });
 
 function clearEmptyCell(count) {
