@@ -187,23 +187,15 @@ export function createScenery(circuit) {
   };
 }
 
-// Boyas rojas a la izquierda y claras a la derecha, para leer las curvas.
 function createBuoys(circuit) {
-  const each = Math.round(circuit.length / 9);
-  const spots = [];
-  for (let i = 0; i < each; i++) {
-    for (const side of [-1, 1]) {
-      const s = ((i + 0.5) / each) * circuit.length;
-      spots.push({ ...circuit.at(s, side * (circuit.width / 2 + 0.6)), side, s });
-    }
-  }
+  const spots = circuit.buoys;
   const material = () => new THREE.MeshStandardMaterial({ roughness: 0.5 });
   const body = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.62, 0.9, 14), material(), spots.length);
   const cone = new THREE.InstancedMesh(new THREE.ConeGeometry(0.38, 1.3, 14).translate(0, 1.1, 0), material(), spots.length);
-  const red = new THREE.Color('#e9523a'), cream = new THREE.Color('#fff1dc');
+  const red = new THREE.Color('#e9523a'), cream = new THREE.Color('#fff1dc'), yellow = new THREE.Color('#f0ae1f');
   spots.forEach(({ side }, i) => {
-    body.setColorAt(i, side < 0 ? red : cream);
-    cone.setColorAt(i, side < 0 ? cream : red);
+    body.setColorAt(i, side < 0 ? red : side ? cream : yellow);
+    cone.setColorAt(i, side > 0 ? red : cream);
   });
   body.frustumCulled = cone.frustumCulled = false;
 
@@ -289,6 +281,9 @@ function createIslands(circuit) {
   // Siempre las mismas islas, colocadas donde no estorban a la pista.
   let seed = 7;
   const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  // Tampoco en la bahía ni delante de la cámara que la mira.
+  const { bay } = circuit;
+  const clear = [[bay.z, bay.radius + 4], [bay.z + 35, 20]];
   const placed = [];
   for (let i = 0; i < 900 && placed.length < 34; i++) {
     const far = placed.length >= 22;
@@ -297,6 +292,7 @@ function createIslands(circuit) {
     const size = far ? 14 + random() * 26 : 3 + random() * 9;
     const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
     if (circuit.distanceTo(x, z) < circuit.width / 2 + size * 1.9 + 3) continue;
+    if (clear.some(([cz, r]) => Math.hypot(x - bay.x, z - cz) < r + size * 1.9)) continue;
     if (placed.some((o) => Math.hypot(o.x - x, o.z - z) < (o.size + size) * 1.7)) continue;
     placed.push({ x, z, size });
 

@@ -13,21 +13,14 @@ export class Scene {
     this.canvas = canvas;
     this.c = canvas.getContext('2d');
     this.circuit = circuit;
-    const start = circuit.at(-6);
-    this.me = { x: start.x, z: start.z, heading: start.heading, speed: 0 };
-    this.view = start.heading;
+    this.me = { x: circuit.bay.x, z: circuit.bay.z, heading: 0, speed: 0 };
+    this.view = 0;
     this.boats = [];
     this.wind = [];
     this.trail = [];
     this.sail = 0;
     this.sailSpeed = 0;
     this.time = 0;
-
-    const each = Math.round(circuit.length / 9); // las mismas boyas que en la pantalla grande
-    this.buoys = Array.from({ length: each * 2 }, (_, i) => {
-      const side = i % 2 ? 1 : -1;
-      return { ...circuit.at(((Math.floor(i / 2) + 0.5) / each) * circuit.length, side * (circuit.width / 2 + 0.6)), side };
-    });
   }
 
   resize() {
@@ -103,6 +96,11 @@ export class Scene {
 
   drawTrack() {
     const { c, k, circuit } = this;
+    // La bahía, donde se navega libre antes de la salida.
+    c.beginPath();
+    c.arc(...this.toScreen(circuit.bay.x, circuit.bay.z), (circuit.bay.radius + 3) * k, 0, 7);
+    c.fillStyle = '#1a757d';
+    c.fill();
     c.beginPath();
     for (let i = 0; i < circuit.points.length; i += 2) c.lineTo(...this.toScreen(circuit.points[i].x, circuit.points[i].z));
     c.closePath();
@@ -146,16 +144,16 @@ export class Scene {
       }
     }
 
-    for (const b of this.buoys) {
+    for (const b of circuit.buoys) {
       const [x, y] = this.toScreen(b.x, b.z);
       if (y < -20 || y > this.h + 20 || x < -20 || x > this.w + 20) continue;
       c.beginPath();
       c.arc(x, y, 0.75 * k, 0, 7);
-      c.fillStyle = b.side < 0 ? '#e9523a' : SAND;
+      c.fillStyle = b.side < 0 ? '#e9523a' : b.side ? SAND : '#f0ae1f';
       c.fill();
       c.beginPath();
       c.arc(x, y, 0.35 * k, 0, 7);
-      c.fillStyle = b.side < 0 ? SAND : '#e9523a';
+      c.fillStyle = b.side > 0 ? '#e9523a' : SAND;
       c.fill();
     }
   }

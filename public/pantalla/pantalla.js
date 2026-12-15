@@ -4,6 +4,7 @@ import { Circuit, COLORS, MAX_PLAYERS, Race } from './carrera.js';
 import { createScenery, createSky, createSpray, createWind } from './entorno.js';
 import { createMap } from './mapa.js';
 import { createWater } from './mar.js';
+import { createAmbience } from './sonido.js';
 import { ChaseCamera, gridFor, LobbyCamera } from './vistas.js';
 
 const $ = (id) => document.getElementById(id);
@@ -163,6 +164,7 @@ $('ajustes').addEventListener('click', () => { settings.max = null; });
 // Barco de teclado para probar sin celular: espacio sopla, flechas giran.
 const keys = new Set();
 addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM') ambience.toggle();
   if (e.target.closest?.('button, input')) return;
   if (['Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
     e.preventDefault();
@@ -174,6 +176,17 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
+
+// --- Sonido ---------------------------------------------------------------------
+const SOUND = { si: 'Sonido activado', no: 'Sonido apagado', bloqueado: 'Activar sonido' };
+const ambience = createAmbience('sonido/olas-del-mar.mp3', (state) => {
+  $('sonido').dataset.estado = state;
+  $('sonido').lastElementChild.textContent = SOUND[state];
+});
+$('sonido').addEventListener('click', () => ambience.toggle());
+for (const type of ['pointerdown', 'keydown']) {
+  addEventListener(type, (e) => { if (!e.target.closest?.('#sonido')) ambience.unlock(); });
+}
 
 // --- Escena -------------------------------------------------------------------
 const renderer = new THREE.WebGLRenderer({ canvas: $('escena'), antialias: true });
@@ -434,6 +447,8 @@ renderer.setAnimationLoop(() => {
   updatePanels();
   updateHuds(views, ranking);
   $('mapa').hidden = !views.length;
+  $('sonido').hidden = onTrack;
+  ambience.race(onTrack);
 
   if (views.length) {
     map.draw(ranking.toReversed());
@@ -449,8 +464,8 @@ renderer.setAnimationLoop(() => {
     draw(chaser.camera, ranking[0], boats.get(ranking[0].id), FULL, 11);
   } else {
     chasers.clear(); // la próxima carrera empieza con las cámaras en su sitio
-    lobbyCamera.update(Math.max(1, Math.ceil(race.players.size / 4)), innerWidth / innerHeight, time);
-    draw(lobbyCamera.camera, circuit.at(-8), null, FULL, 18);
+    lobbyCamera.update(innerWidth / innerHeight, time);
+    draw(lobbyCamera.camera, circuit.bay, null, FULL, 26);
   }
 
   sinceTold += dt;

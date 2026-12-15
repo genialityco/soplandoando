@@ -38,22 +38,22 @@ export class ChaseCamera {
   }
 }
 
-// Sala y resultados: plano tranquilo de la salida con todos los barcos.
+// Sala: la bahía entera desde lo alto, con la pista al fondo.
 export class LobbyCamera {
-  constructor(circuit) {
+  constructor({ bay }) {
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.3, 4000);
-    this.circuit = circuit;
+    this.bay = bay;
   }
 
-  update(rows, aspect, time) {
-    const c = this.circuit.at(-6 - (rows - 1) * 4.5);
-    const back = 21 + rows * 5, sway = Math.sin(time * 0.15) * 4;
-    // El panel ocupa la izquierda (o abajo): los barcos se encuadran al otro lado.
-    const shift = aspect >= 1 ? 6.5 : 0, drop = aspect >= 1 ? 0 : 7;
-    const rx = -c.tz, rz = c.tx;
-    this.camera.position.set(
-      c.x - c.tx * back + rx * (sway - shift), 9 + Math.sin(time * 0.21) * 0.6, c.z - c.tz * back + rz * (sway - shift));
-    this.camera.lookAt(c.x - rx * shift, 3 - drop, c.z - rz * shift);
-    fit(this.camera, aspect, 42, 48);
+  update(aspect, time) {
+    const { camera, bay } = this;
+    const sway = Math.sin(time * 0.12) * 3;
+    camera.position.set(bay.x + sway, 19 + Math.sin(time * 0.21) * 0.5, bay.z + 42);
+    camera.lookAt(bay.x, 0, bay.z);
+    // El panel ocupa la izquierda (o abajo): la bahía se encuadra en lo que queda.
+    const wide = aspect >= 1;
+    const half = (bay.radius + 5.5) / 46 / (wide ? 0.6 : 1);
+    camera.fov = Math.max(34, (2 * Math.atan(half / aspect)) / toRad);
+    camera.setViewOffset(aspect, 1, wide ? -0.18 * aspect : 0, wide ? 0 : 0.17, aspect, 1);
   }
 }

@@ -156,6 +156,13 @@ export function createBoat(player) {
     map, emissiveMap: map, emissive: '#ff9d6a', emissiveIntensity: 0.22, // luz que atraviesa la tela
     roughness: 0.9, side: THREE.DoubleSide,
   });
+  // Vista de frente, la tela saldría en espejo: se le da la vuelta para leer el nombre.
+  sailMaterial.onBeforeCompile = (shader) => {
+    for (const [chunk, uv] of [['map_fragment', 'vMapUv'], ['emissivemap_fragment', 'vEmissiveMapUv']]) {
+      shader.fragmentShader = shader.fragmentShader.replace(`#include <${chunk}>`,
+        THREE.ShaderChunk[chunk].replaceAll(uv, `vec2(gl_FrontFacing ? 1.0 - ${uv}.x : ${uv}.x, ${uv}.y)`));
+    }
+  };
   const sail = add(sailGeometry, sailMaterial);
   sail.position.set(0, YARD_Y - 0.05, MAST_Z - 0.18);
 

@@ -37,12 +37,52 @@ test('la sala respeta el cupo y los que vuelven conservan su barco', () => {
 test('los barcos salen dentro del circuito y sin tocarse', () => {
   const race = new Race(circuit, { max: 8 });
   for (let i = 0; i < 8; i++) race.join(`p${i}`, '');
+  race.start();
   const boats = [...race.players.values()];
   assert.equal(new Set(boats.map((p) => p.color)).size, 8);
   for (const a of boats) {
     assert.ok(circuit.distanceTo(a.x, a.z) < circuit.width / 2 - 1.4);
     for (const b of boats) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 4);
   }
+});
+
+test('la bahía no toca la pista', () => {
+  const { bay, width } = circuit;
+  assert.ok(circuit.distanceTo(bay.x, bay.z) > bay.radius + width / 2 + 3);
+});
+
+test('en la sala se navega libre, sin salir de la bahía ni quedarse trabado', () => {
+  const { bay } = circuit;
+  for (const turn of [0, 0.3, -1, 1]) {
+    const race = new Race(circuit, { max: 8 });
+    const boats = Array.from({ length: 8 }, (_, i) => race.join(`p${i}`, ''));
+    for (const a of boats) for (const b of boats) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 4);
+    const sailed = boats.map(() => 0);
+    run(race, 60, (t) => boats.forEach((p, i) => {
+      race.control(p.id, (t + i) % 3 < 1.5 ? 0.8 : 0, turn);
+      sailed[i] += p.speed * DT;
+      assert.ok(Math.hypot(p.x - bay.x, p.z - bay.z) < bay.radius + 1.5);
+    }));
+    assert.ok(Math.min(...sailed) > 150, `giro ${turn}: ${Math.min(...sailed).toFixed(0)} m`);
+  }
+});
+
+test('llegar o irse de la sala no mueve a los demás; la salida pone a todos en su puesto', () => {
+  const race = new Race(circuit, { max: 4 });
+  const ana = race.join('ana', 'Ana');
+  race.join('luis', 'Luis');
+  run(race, 4, () => race.control('ana', 1, 0.2));
+  const { x, z } = ana;
+  race.join('eva', 'Eva');
+  assert.deepEqual([ana.x, ana.z], [x, z]);
+  race.start();
+  for (const p of race.players.values()) {
+    assert.ok(circuit.distanceTo(p.x, p.z) < circuit.width / 2);
+    assert.equal(p.speed, 0);
+    assert.ok(p.progress < 0);
+  }
+  race.backToLobby();
+  assert.ok(Math.hypot(ana.x - circuit.bay.x, ana.z - circuit.bay.z) <= circuit.bay.radius);
 });
 
 test('nadie avanza antes de la señal', () => {

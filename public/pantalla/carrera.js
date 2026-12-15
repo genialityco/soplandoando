@@ -18,6 +18,7 @@ export const RULES = {
   countdown: 3,
   lateSeconds: 25,      // margen para los demás cuando llega el primero
   leaveSeconds: 8,      // tiempo para reconectar antes de perder el sitio
+  bayRadius: 18,        // bahía donde se navega libre antes de la salida
 };
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -73,6 +74,21 @@ export class Circuit {
       p.tx = (b.x - a.x) / len;
       p.tz = (b.z - a.z) / len;
     });
+
+    // Boyas de la pista: rojas a la izquierda (-1) y claras a la derecha (1).
+    const each = Math.round(this.length / 9);
+    this.buoys = Array.from({ length: each * 2 }, (_, i) => {
+      const side = i % 2 ? 1 : -1, s = ((Math.floor(i / 2) + 0.5) / each) * this.length;
+      return { ...this.at(s, side * (width / 2 + 0.6)), side, s };
+    });
+    // Bahía: mar abierto junto a la salida, rodeado de boyas amarillas (0).
+    const radius = RULES.bayRadius;
+    const { x, z } = this.at(0, width / 2 + 9 + radius);
+    this.bay = { x, z, radius };
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      this.buoys.push({ x: x + Math.sin(a) * (radius + 3), z: z + Math.cos(a) * (radius + 3), side: 0, s: i * 1.7 });
+    }
   }
 
   // Punto a `s` metros de la salida, desplazado `side` metros a la derecha.
@@ -113,6 +129,9 @@ export class Circuit {
 
 // --- Carrera ------------------------------------------------------------------
 // Estados: sala -> cuenta -> carrera -> final -> cuenta -> ...
+// En la sala cada uno navega libre por la bahía; al dar la salida, a su puesto.
+const AT_REST = { vx: 0, vz: 0, speed: 0, finish: null, wrongWay: 0, stuck: 0, lost: 0, rescue: false, idle: 0, edge: false };
+
 export class Race {
   constructor(circuit, { laps = 1, max = 4 } = {}) {
     this.circuit = circuit;
@@ -143,11 +162,10 @@ export class Race {
       color: COLORS.find((c) => !used.has(c)),
       connected: true, leftAt: 0, racing: false,
       blow: 0, steer: 0, wind: 0,
-      x: 0, z: 0, vx: 0, vz: 0, heading: 0, speed: 0,
-      progress: 0, finish: null, wrongWay: 0, stuck: 0, lost: 0, best: 0, rescue: false, idle: 0, edge: false,
+      x: 0, z: 0, heading: 0, progress: 0, best: 0, ...AT_REST,
     };
     this.players.set(id, player);
-    if (this.state === 'sala') this.placeOnGrid();
+    if (this.state === 'sala') this.placeInBay(player);
     return player;
   }
 
@@ -165,6 +183,20 @@ export class Race {
     return [...this.players.values()].find((p) => p.connected && !p.bot) ?? null;
   }
 
+  // En el hueco más despejado de la bahía, sin mover a los demás.
+  placeInBay(player) {
+    const { bay } = this.circuit;
+    const others = [...this.players.values()].filter((p) => p !== player && p.racing);
+    let spot = null, most = -1;
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4, r = Math.sqrt(i / 9) * bay.radius * 0.8;
+      const x = bay.x + Math.sin(a) * r, z = bay.z + Math.cos(a) * r;
+      const room = Math.min(bay.radius, ...others.map((p) => Math.hypot(p.x - x, p.z - z)));
+      if (room > most + 0.01) { most = room; spot = { x, z }; }
+    }
+    Object.assign(player, AT_REST, spot, { heading: 0, progress: 0, best: 0, racing: true });
+  }
+
   placeOnGrid() {
     const list = [...this.players.values()];
     list.forEach((p, i) => {
@@ -172,7 +204,7 @@ export class Race {
       const inRow = Math.min(4, list.length - row * 4);
       const s = -6 - row * 9;
       const { x, z, heading } = this.circuit.at(s, ((i % 4) - (inRow - 1) / 2) * 4.2);
-      Object.assign(p, { x, z, heading, vx: 0, vz: 0, speed: 0, progress: s, finish: null, wrongWay: 0, stuck: 0, lost: 0, best: s, rescue: false, idle: 0, edge: false, racing: true });
+      Object.assign(p, AT_REST, { x, z, heading, progress: s, best: s, racing: true });
     });
   }
 
@@ -192,7 +224,8 @@ export class Race {
   backToLobby() {
     this.state = 'sala';
     this.dropAbsent(0);
-    this.placeOnGrid();
+    for (const p of this.players.values()) p.racing = false;
+    for (const p of this.players.values()) this.placeInBay(p);
   }
 
   dropAbsent(seconds) {
@@ -220,7 +253,7 @@ export class Race {
     this.clock += dt;
     const racing = this.state === 'carrera' || this.state === 'final';
 
-    if (this.state === 'sala' && this.dropAbsent(RULES.leaveSeconds)) this.placeOnGrid();
+    if (this.state === 'sala') this.dropAbsent(RULES.leaveSeconds);
     if (this.state === 'cuenta') {
       this.countdown -= dt;
       if (this.countdown <= 0) this.state = 'carrera';
@@ -236,8 +269,9 @@ export class Race {
       p.wind = approach(p.wind, blow, dt, blow > p.wind ? 0.1 : 0.45);
       p.idle = racing && p.wind < 0.08 && p.speed < 2 ? p.idle + dt : 0;
       if (racing) this.move(p, steer, dt);
+      else if (this.state === 'sala') this.roam(p, steer, dt);
     }
-    if (racing) this.separate(boats);
+    if (this.state !== 'cuenta') this.separate(boats);
     if (this.state === 'carrera') this.checkFinish(boats, dt);
   }
 
@@ -248,6 +282,41 @@ export class Race {
     const want = Math.atan2(-(target.x - p.x), -(target.z - p.z));
     const pace = p.finish !== null ? 0.18 : 0.5 + 0.35 * Math.sin(this.clock * 1.1 + p.color.charCodeAt(1) * 2);
     return { blow: pace, steer: clamp(-wrapAngle(want - p.heading) * 2.2, -1, 1) };
+  }
+
+  // Timón, viento y agua: lo mismo en la bahía que en la pista.
+  sail(p, steer, turn, dt) {
+    p.heading = wrapAngle(p.heading - steer * turn
+      * (RULES.turnStill + (1 - RULES.turnStill) * Math.min(1, p.speed / 5)) * dt);
+
+    // Velocidad hacia delante y deriva lateral, que el agua frena enseguida.
+    const fx = -Math.sin(p.heading), fz = -Math.cos(p.heading);
+    let forward = p.vx * fx + p.vz * fz;
+    const drift = (-p.vx * fz + p.vz * fx) * Math.exp(-dt / 0.3);
+    forward += (p.wind * RULES.push - RULES.drag * forward - RULES.dragFast * forward * Math.abs(forward)) * dt;
+    p.vx = fx * forward - fz * drift;
+    p.vz = fz * forward + fx * drift;
+    p.x += p.vx * dt;
+    p.z += p.vz * dt;
+  }
+
+  // Navegar libre: al llegar al borde de la bahía, el barco da la vuelta.
+  roam(p, steer, dt) {
+    this.sail(p, steer, RULES.turn, dt);
+    const { bay } = this.circuit;
+    const dx = p.x - bay.x, dz = p.z - bay.z, far = Math.hypot(dx, dz);
+    p.edge = far > bay.radius;
+    if (p.edge) {
+      const nx = dx / far, nz = dz / far;
+      p.x = bay.x + nx * bay.radius;
+      p.z = bay.z + nz * bay.radius;
+      const out = Math.max(0, p.vx * nx + p.vz * nz);
+      p.vx -= nx * out;
+      p.vz -= nz * out;
+      const back = wrapAngle(Math.atan2(nx, nz) - p.heading);
+      p.heading = wrapAngle(p.heading + clamp(back, -RULES.edgeTurn * dt, RULES.edgeTurn * dt));
+    }
+    p.speed = Math.hypot(p.vx, p.vz);
   }
 
   move(p, steer, dt) {
@@ -261,18 +330,7 @@ export class Race {
       turn = RULES.edgeTurn;
       if (Math.abs(off) < 0.25) Object.assign(p, { rescue: false, stuck: 0, lost: 0, wrongWay: 0 });
     }
-    p.heading = wrapAngle(p.heading - steer * turn
-      * (RULES.turnStill + (1 - RULES.turnStill) * Math.min(1, p.speed / 5)) * dt);
-
-    // Velocidad hacia delante y deriva lateral, que el agua frena enseguida.
-    const fx = -Math.sin(p.heading), fz = -Math.cos(p.heading);
-    let forward = p.vx * fx + p.vz * fz;
-    const drift = (-p.vx * fz + p.vz * fx) * Math.exp(-dt / 0.3);
-    forward += (p.wind * RULES.push - RULES.drag * forward - RULES.dragFast * forward * Math.abs(forward)) * dt;
-    p.vx = fx * forward - fz * drift;
-    p.vz = fz * forward + fx * drift;
-    p.x += p.vx * dt;
-    p.z += p.vz * dt;
+    this.sail(p, steer, turn, dt);
 
     // Las boyas son un borde blando: frenan y enderezan, pero no detienen.
     let { s, side } = circuit.project(p.x, p.z, p.progress);
@@ -295,7 +353,7 @@ export class Race {
     p.speed = Math.hypot(p.vx, p.vz);
 
     const t = circuit.at(s);
-    const facing = fx * t.tx + fz * t.tz;
+    const facing = -Math.sin(p.heading) * t.tx - Math.cos(p.heading) * t.tz;
     p.wrongWay = facing < -0.3 ? p.wrongWay + dt : 0;
     // Soplar sin avanzar: está trabado contra las boyas o contra otro barco.
     const blocked = p.wind > 0.2 && (s - before) / dt < 0.7;

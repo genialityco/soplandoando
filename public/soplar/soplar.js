@@ -175,6 +175,7 @@ function showGame() {
   setText($('quien').lastElementChild, g.nombre ?? '');
   const resting = g.estado === 'sala' || g.estado === 'final';
   $('ajustes').hidden = !resting;
+  $('mapa').hidden = g.estado === 'sala'; // en la bahía no hay recorrido que mostrar
   $('empezar').hidden = !(g.capitan && resting);
   $('empezar').textContent = g.estado === 'final' ? 'Otra carrera' : 'Empezar carrera';
 
@@ -210,7 +211,7 @@ function practiceStep() {
   if (audio && detector.calibrating) return 'Un segundo en silencio…';
   if (practice.blow < 0.5) return audio ? 'Prueba a soplar' : 'Mantén el botón para soplar';
   if (!practice.left || !practice.right) return helm.available ? 'Bien. Ahora inclina a los dos lados' : 'Bien. Ahora gira a los dos lados';
-  return '¡Listo para la carrera!';
+  return '¡Listo! Navega libre';
 }
 
 // --- Bucle --------------------------------------------------------------------

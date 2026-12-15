@@ -71,6 +71,10 @@ legend { font-weight: 700; padding: 0; margin-bottom: .5em; }
 #mapa { position: fixed; translate: -50% -50%; background: #0a343dd9; border-radius: 1em; }
 #cronometro { position: fixed; translate: -50% -100%; background: #0a343dd9; padding: .3em .9em .1em; border-radius: .7em .7em 0 0; font-weight: 700; font-size: 1.3em; font-variant-numeric: tabular-nums; }
 #aviso { position: fixed; left: 50%; bottom: 4vh; translate: -50% 0; background: var(--tinta); padding: .7em 1.2em; border-radius: 1em; }
+#sonido { position: fixed; right: 2vw; top: 3vh; display: flex; align-items: center; gap: .5em; background: var(--tinta); color: var(--crema); padding: .55em 1em .55em .8em; border-radius: .8em; font-weight: 650; }
+#sonido svg { width: 1.4em; height: 1.4em; }
+#sonido:not([data-estado=si]) .ondas, #sonido:not([data-estado=no]) .tacha { display: none; }
+#sonido[data-estado=bloqueado] { background: var(--coral); color: #2b0d07; }
 @media (max-aspect-ratio: 1/1) { .panel { left: 50%; top: auto; bottom: 3vh; translate: -50% 0; } }
 @media (prefers-reduced-motion: no-preference) {
   .aire path { stroke-dasharray: 10 14; animation: aire .7s linear infinite; }
@@ -102,7 +106,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: .5em; }
   <div class="entrada">
     <div id="qr"></div>
     <div>
-      <p>Escanea para subir a tu barco. Sala:</p>
+      <p>Escanea y navega libre hasta la salida. Sala:</p>
       <p id="codigo"></p>
       <p id="url"></p>
     </div>
@@ -137,6 +141,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: .5em; }
   <button class="texto" id="volver">Volver a la sala</button>
 </section>
 
+<button id="sonido" title="Tecla M"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="ondas" d="M15.5 9q2 3 0 6M18.5 6.5q4 5.500 0 11"/><path class="tacha" d="M16 9.500l5 5m0-5l-5 5"/></svg><span></span></button>
 <p id="aviso" role="status" hidden></p>
 <script src="/vendor/socket.io.min.js"></script>
 <script type="module" src="pantalla.js"></script>
