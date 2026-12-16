@@ -40,6 +40,10 @@ test('la pantalla recibe a los celulares de su sala y solo de su sala', async ()
   phone.emit('empezar');
   assert.deepEqual(await next(screen, 'empezar'), ['celular-1']);
 
+  phone.emit('color', 99); // se ignora
+  phone.emit('color', 3);
+  assert.deepEqual(await next(screen, 'color'), ['celular-1', 3]);
+
   screen.emit('para', 'celular-1', { estado: 'sala' });
   assert.deepEqual(await next(phone, 'juego'), [{ estado: 'sala' }]);
 
@@ -55,10 +59,10 @@ test('una segunda pantalla no puede quedarse con la sala, pero la misma sí al r
   await next(first, 'presentes');
   await next(client({ rol: 'pantalla', sala: 'SALA3', id: 'pantalla-b' }), 'ocupada');
   assert.equal(first.connected, true);
-  const phone = client({ rol: 'celular', sala: 'SALA3', id: 'celular-9', nombre: 'Eva' });
+  const phone = client({ rol: 'celular', sala: 'SALA3', id: 'celular-9', nombre: 'Eva', color: 5 });
   await next(first, 'entra');
   const again = client({ rol: 'pantalla', sala: 'SALA3', id: 'pantalla-a' });
-  assert.deepEqual(await next(again, 'presentes'), [[{ id: 'celular-9', nombre: 'Eva' }]]);
+  assert.deepEqual(await next(again, 'presentes'), [[{ id: 'celular-9', nombre: 'Eva', color: 5 }]]);
   phone.emit('control', 0.5, 0);
   assert.deepEqual(await next(again, 'control'), ['celular-9', 0.5, 0]);
 });

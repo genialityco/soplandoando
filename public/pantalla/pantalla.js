@@ -32,7 +32,7 @@ if (!VALID_ROOM.test(room)) room = randomText(5, 'ABCDEFGHJKMNPQRSTUVWXYZ2345678
 const circuit = new Circuit();
 let race = new Race(circuit, { max: settings.max ?? 4, laps: settings.laps ?? 1 });
 let socket = null;
-const present = new Map(); // celulares conectados: id -> nombre (con o sin sitio)
+const present = new Map(); // celulares conectados: id -> { nombre, color } (con o sin sitio)
 const lastControl = new Map();
 
 function fillOptions(id, count, selected) {
@@ -61,7 +61,7 @@ function openRoom() {
   history.replaceState(null, '', address);
 
   race = new Race(circuit, settings);
-  for (let i = 1; i <= (Number(address.searchParams.get('bots')) || 0); i++) race.join(`bot-${i}`, `Bot ${i}`, true);
+  for (let i = 1; i <= (Number(address.searchParams.get('bots')) || 0); i++) race.join(`bot-${i}`, `Bot ${i}`, { bot: true });
   admitWaiting();
 
   setText($('codigo'), room);
@@ -95,6 +95,11 @@ function connect() {
     race.control(phone, blow, steer);
     lastControl.set(phone, performance.now());
   });
+  socket.on('color', (phone, color) => {
+    const guest = present.get(phone);
+    if (guest) guest.color = color;
+    race.paint(phone, COLORS[color]);
+  });
   socket.on('empezar', (phone) => { if (race.captain?.id === phone) race.start(); });
   socket.on('ocupada', () => notice(`La sala ${room} ya está abierta en otra pantalla. Cierra esa pantalla o crea otra sala.`));
   socket.on('disconnect', (reason) => {
@@ -103,10 +108,10 @@ function connect() {
   });
 }
 
-function phoneArrived({ id, nombre }) {
-  present.set(id, nombre);
+function phoneArrived({ id, nombre, color }) {
+  present.set(id, { nombre, color });
   sent.delete(id); // hay que volver a contarle cómo va todo
-  race.join(id, nombre);
+  race.join(id, nombre, { color: COLORS[color] });
 }
 function phoneLeft(id) {
   present.delete(id);
@@ -116,7 +121,9 @@ function phoneLeft(id) {
 }
 // Si se libera un sitio, entra quien estaba esperando.
 function admitWaiting() {
-  for (const [id, name] of present) if (!race.players.has(id)) race.join(id, name);
+  for (const [id, { nombre, color }] of present) {
+    if (!race.players.has(id)) race.join(id, nombre, { color: COLORS[color] });
+  }
 }
 
 // A cada celular le llega solo lo suyo, y solo cuando cambia.
@@ -132,7 +139,10 @@ function tellPhones() {
     else {
       message = { estado: race.state, nombre: p.name, color: p.color, capitan: p === captain };
       if (!p.racing) message.estado = 'espera';
-      else if (race.state === 'sala') Object.assign(message, { jugadores: race.players.size, max: race.max });
+      else if (race.state === 'sala') {
+        const libres = COLORS.flatMap((c, i) => (race.isFree(c) ? [i] : []));
+        Object.assign(message, { jugadores: race.players.size, max: race.max, libres });
+      }
       else if (race.state === 'cuenta') message.cuenta = Math.ceil(race.countdown);
       else {
         Object.assign(message, { puesto: ranking.indexOf(p) + 1, total: ranking.length });
@@ -217,7 +227,7 @@ const lobbyCamera = new LobbyCamera(circuit);
 function syncBoats() {
   for (const [id, boat] of boats) {
     const p = race.players.get(id);
-    if (p === boat.player && p.racing && p.name === boat.name) continue;
+    if (p === boat.player && p.racing && p.name === boat.name && p.color === boat.color) continue;
     scene.remove(boat.group, boat.trail);
     boat.dispose();
     boats.delete(id);

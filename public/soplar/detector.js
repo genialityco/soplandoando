@@ -16,6 +16,10 @@ export const CONFIG = {
   onsetSeconds: 0.09,  // ignora golpes y palmadas
   attack: 0.06,
   release: 0.18,
+  tuneSeconds: 1.2,    // cuánto soplido hace falta para calibrar a cada persona
+  tuneMarginDb: 10,    // y cuánto debe destacar sobre el ruido ambiente
+  headroomDb: 4,       // el máximo queda un poco por encima de su soplido normal
+  rangeDb: 24,         // distancia entre empezar a contar y el máximo, ya calibrado
   maxBlowSeconds: 10,  // nadie sopla tanto: si sigue, es ruido ambiente nuevo
 };
 
@@ -60,11 +64,23 @@ export function aperiodicity(samples, sampleRate) {
 
 export class BlowDetector {
   constructor() {
-    this.sensitivityDb = 0; // positivo = más sensible
+    this.blowDb = null; // nivel del soplido normal de esta persona, si se calibró
     this.recalibrate();
   }
 
+  // Calibración guiada: un momento de silencio y después un soplido normal.
+  tune() {
+    this.recalibrate();
+    this.tuning = { levels: [], heard: 0, noisy: 0, voice: 0, waiting: 0 };
+  }
+
+  // Deja la guía a medias y sigue con lo que ya sabía.
+  stopTuning() { this.tuning = null; }
+
+  get tuneProgress() { return this.tuning ? Math.min(1, this.tuning.heard / CONFIG.tuneSeconds) : 0; }
+
   recalibrate() {
+    this.tuning = null;
     this.calibrating = true;
     this.calibrationTime = 0;
     this.calibrationLevels = [];
@@ -72,6 +88,41 @@ export class BlowDetector {
     this.noisy = 0;
     this.activeTime = 0;
     this.intensity = 0;
+  }
+
+  // Entre qué niveles va el soplido, del mínimo que cuenta al máximo.
+  limits() {
+    const c = CONFIG, quiet = this.floorDb + c.marginDb;
+    if (this.blowDb === null) {
+      const start = Math.min(c.maxStartDb, Math.max(c.minStartDb, quiet));
+      return { start, full: Math.max(c.fullDb, start + 9) };
+    }
+    const full = Math.min(-6, this.blowDb + c.headroomDb);
+    // Que su soplido siempre cuente, aunque sea suave, pero nunca el ruido del lugar.
+    const start = Math.max(this.floorDb + 6, Math.min(this.blowDb - 6, Math.max(quiet, full - c.rangeDb)));
+    return { start, full: Math.max(full, start + 6) };
+  }
+
+  // Junta el nivel de un soplido claro. La voz y el ruido de fondo no valen.
+  listen(samples, sampleRate, db, dt) {
+    const c = CONFIG, t = this.tuning;
+    const loud = db > this.floorDb + c.tuneMarginDb;
+    const noise = loud ? smoothstep(c.aperiodicLow, c.aperiodicHigh, aperiodicity(samples, sampleRate)) : 0;
+    t.noisy = approach(t.noisy, noise, dt, 0.05);
+    if (loud && t.noisy > 0.6) {
+      t.levels.push(db);
+      t.heard += dt;
+      t.voice = t.waiting = 0;
+    } else {
+      t.heard = Math.max(0, t.heard - dt * 0.5);
+      t.waiting += dt;
+      if (loud && t.noisy < 0.3) t.voice += dt;
+      if (t.heard === 0) t.levels = [];
+    }
+    if (t.heard < c.tuneSeconds) return;
+    t.levels.sort((a, b) => a - b);
+    this.blowDb = t.levels[Math.floor(t.levels.length * 0.6)];
+    this.tuning = null;
   }
 
   // Devuelve la intensidad del soplido, de 0 a 1.
@@ -90,8 +141,12 @@ export class BlowDetector {
       return 0;
     }
 
-    const start = Math.min(c.maxStartDb, Math.max(c.minStartDb, this.floorDb + c.marginDb)) - this.sensitivityDb;
-    const full = Math.max(c.fullDb - this.sensitivityDb, start + 9);
+    // Si alguien sopló durante el silencio, el ruido medido era demasiado alto:
+    // en cuanto se oye el silencio de verdad, se corrige.
+    if (db < this.floorDb - (this.tuning ? 0 : 12)) this.floorDb = approach(this.floorDb, db, dt, 0.4);
+    if (this.tuning) this.listen(samples, sampleRate, db, dt);
+
+    const { start, full } = this.limits();
     const level = clamp01((db - start) / (full - start));
 
     const isNoise = level > 0

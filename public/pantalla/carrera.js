@@ -1,8 +1,9 @@
 // Circuito, física y reglas de la carrera. No usa Three.js ni el navegador,
 // así se puede probar en Node. El plano del mar es x/z; el rumbo 0 mira a -z.
 
-export const COLORS = ['#e9523a', '#2757c8', '#f0ae1f', '#2c9a5e', '#8344d6', '#e0518f', '#2b2f3a', '#8a5a2b'];
-export const MAX_PLAYERS = COLORS.length;
+// Hay más colores que jugadores: siempre queda alguno libre para cambiar.
+export const COLORS = ['#e9523a', '#2757c8', '#f0ae1f', '#2c9a5e', '#8344d6', '#e0518f', '#2b2f3a', '#8a5a2b', '#4fb4ea', '#a5c42f'];
+export const MAX_PLAYERS = 8;
 
 export const RULES = {
   push: 4.8,            // empuje de un soplido al máximo
@@ -146,8 +147,8 @@ export class Race {
     this.abandoned = 0;
   }
 
-  // Devuelve el jugador, o null si la sala está llena.
-  join(id, name, bot = false) {
+  // Devuelve el jugador, o null si la sala está llena. `color` es el que prefiere.
+  join(id, name, { bot = false, color = null } = {}) {
     const known = this.players.get(id);
     if (known) {
       known.connected = true;
@@ -155,11 +156,10 @@ export class Race {
       return known;
     }
     if (this.players.size >= this.max) return null;
-    const used = new Set([...this.players.values()].map((p) => p.color));
     const player = {
       id, bot,
       name: name || `Barco ${this.players.size + 1}`,
-      color: COLORS.find((c) => !used.has(c)),
+      color: this.isFree(color) ? color : COLORS.find((c) => this.isFree(c)),
       connected: true, leftAt: 0, racing: false,
       blow: 0, steer: 0, wind: 0,
       x: 0, z: 0, heading: 0, progress: 0, best: 0, ...AT_REST,
@@ -167,6 +167,18 @@ export class Race {
     this.players.set(id, player);
     if (this.state === 'sala') this.placeInBay(player);
     return player;
+  }
+
+  isFree(color) {
+    return COLORS.includes(color) && ![...this.players.values()].some((p) => p.color === color);
+  }
+
+  // Solo en la sala: en carrera el color es lo que identifica a cada barco.
+  paint(id, color) {
+    const p = this.players.get(id);
+    if (!p || this.state !== 'sala' || !this.isFree(color)) return false;
+    p.color = color;
+    return true;
   }
 
   leave(id) {

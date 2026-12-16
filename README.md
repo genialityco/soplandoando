@@ -22,6 +22,12 @@ npm start
 
 Para probar sin celular: espacio sopla (y en la sala añade un barco), las flechas giran, Intro da la salida y Escape vuelve a la sala. Con `&bots=3` al final de la dirección de la pantalla compiten barcos automáticos (ocupan sitio en la sala).
 
+## Calibrar el soplido y elegir color
+
+La primera vez que un celular entra en la sala, pide un segundo de silencio y un soplido normal, y con eso ajusta la sensibilidad a esa persona. El celular lo recuerda; si lo usa otra persona, el botón "Calibrar soplido" lo repite.
+
+El color se elige en el celular mientras se está en la sala. No se repite: los que ya lleva otro barco salen apagados.
+
 ## Sonido
 
 La pantalla reproduce olas en bucle y golondrinas que pasan cada pocos segundos. El navegador no deja sonar nada hasta el primer clic o tecla en la página; el botón de arriba a la derecha (o la tecla M) lo apaga y lo enciende.
@@ -53,7 +59,7 @@ Otras variables: `LAN_IP` (si el PC tiene varias redes), `HTTP_PORT`, `HTTPS_POR
 
 | Qué | Dónde |
 |---|---|
-| Sensibilidad y umbrales del soplido | `CONFIG` en `public/soplar/detector.js` |
+| Umbrales y calibración del soplido | `CONFIG` en `public/soplar/detector.js` |
 | Empuje, freno, giro y tiempos de carrera | `RULES` en `public/pantalla/carrera.js` |
 | Forma y ancho del circuito | `SHAPE` y `Circuit` en `public/pantalla/carrera.js` |
 | Dibujo del celular (barco, viento, pista) | `public/soplar/escena.js` |

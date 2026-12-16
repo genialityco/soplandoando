@@ -78,3 +78,74 @@ test('con ambiente ruidoso solo cuenta lo que lo supera', () => {
   assert.equal(Math.max(...run(white(3, -30, 6), -30)), 0);
   assert.ok(mean(run(blow(2, -8, 7), -30).slice(30)) > 0.5);
 });
+
+// --- Calibración guiada ---
+const feed = (d, x) => {
+  const out = [];
+  for (let i = 0; i + FRAME <= x.length; i += HOP) out.push(d.process(x.subarray(i, i + FRAME), RATE, HOP / RATE));
+  return out;
+};
+function tuned(blowDb, ambientDb = -60) {
+  const d = new BlowDetector();
+  d.tune();
+  feed(d, white(2, ambientDb, 3));
+  feed(d, blow(2, blowDb, 11));
+  assert.equal(d.tuning, null, `no calibró a ${blowDb} dB`);
+  feed(d, white(1, ambientDb, 4));
+  return d;
+}
+
+test('calibrado, el soplido normal de cada persona rinde parecido', () => {
+  const results = [-42, -34, -24, -14, -8].map((db) => mean(feed(tuned(db), blow(2, db, 7)).slice(30)));
+  console.log('  ', results.map((r) => r.toFixed(2)).join(' '));
+  assert.ok(Math.min(...results) > 0.65 && Math.max(...results) - Math.min(...results) < 0.3);
+});
+
+test('calibrado, soplar más flojo rinde menos y el silencio nada', () => {
+  for (const db of [-34, -24, -14]) {
+    const d = tuned(db);
+    const normal = mean(feed(d, blow(2, db, 7)).slice(30));
+    const soft = mean(feed(d, blow(2, db - 8, 7)).slice(30));
+    assert.ok(soft < normal * 0.85, `${db} dB: ${soft.toFixed(2)} y ${normal.toFixed(2)}`);
+    assert.equal(Math.max(...feed(d, white(3, -60, 5)).slice(60)), 0);
+  }
+});
+
+test('en un sitio ruidoso también calibra, y el ruido sigue sin contar', () => {
+  const d = tuned(-14, -34);
+  assert.ok(mean(feed(d, blow(2, -14, 7)).slice(30)) > 0.6);
+  assert.equal(Math.max(...feed(d, white(3, -34, 6)).slice(60)), 0);
+});
+
+test('ni la voz ni el ruido de fondo sirven para calibrar', () => {
+  for (const sound of [voice(5, -16), white(5, -50, 8)]) {
+    const d = new BlowDetector();
+    d.tune();
+    feed(d, white(2, -50, 3));
+    feed(d, sound);
+    assert.ok(d.tuning && d.blowDb === null);
+  }
+});
+
+test('si alguien sopla durante el silencio, la calibración se recupera', () => {
+  const d = new BlowDetector();
+  d.tune();
+  feed(d, blow(2, -20, 3));
+  feed(d, white(2, -60, 4));
+  feed(d, blow(2, -20, 7));
+  assert.equal(d.tuning, null);
+  assert.ok(Math.abs(d.blowDb + 20) < 4, `${d.blowDb}`);
+});
+
+test('soplar durante el silencio sin terminar la guía no deja el barco parado', () => {
+  for (const blowDb of [null, -14]) {
+    const d = new BlowDetector();
+    d.blowDb = blowDb;
+    d.tune();
+    feed(d, blow(1, -14, 3));
+    d.stopTuning(); // empieza la carrera
+    feed(d, blow(1, -14, 5));
+    feed(d, white(1, -60, 4)); // toma aire
+    assert.ok(mean(feed(d, blow(2, -14, 7)).slice(30)) > 0.5);
+  }
+});

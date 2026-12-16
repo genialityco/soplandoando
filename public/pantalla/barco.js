@@ -184,6 +184,7 @@ export function createBoat(player) {
   return {
     player,
     name: player.name,
+    color: player.color,
     group,
     trail: trail.mesh,
     travel: 0, // recorrido de las ráfagas de viento

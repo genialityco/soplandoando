@@ -7,6 +7,7 @@ import { Helm } from './timon.js';
 const $ = (id) => document.getElementById(id);
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const SEND_EVERY_MS = 40;
+const COLOR_NAMES = ['Rojo', 'Azul', 'Amarillo', 'Verde', 'Morado', 'Rosado', 'Negro', 'Café', 'Celeste', 'Lima']; // en el orden de COLORS
 const BUTTON_BLOW = 0.5; // sin micrófono se avanza menos: no es una ventaja
 
 const detector = new BlowDetector();
@@ -24,6 +25,14 @@ let game = { estado: 'conectando' }; // lo último que contó la pantalla
 let screenOpen = false;
 let quiet = 0; // segundos sin soplar durante la carrera
 const practice = { blow: 0, left: false, right: false };
+let tuneOffered = false; // la calibración guiada sale sola la primera vez
+let tunedFor = 0; // segundos que quedan mostrando que ya quedó calibrado
+
+// Lo que este celular recuerda de una vez a otra.
+const recall = (key) => { try { return localStorage.getItem(key); } catch { return null; } }; // modo privado
+const remember = (key, value) => { try { localStorage.setItem(key, value); } catch { /* modo privado */ } };
+const recallNumber = (key) => { const text = recall(key); return text === null || !Number.isFinite(Number(text)) ? null : Number(text); };
+detector.blowDb = recallNumber('soplido');
 
 // --- Conexión -----------------------------------------------------------------
 const sala = new URLSearchParams(location.search).get('sala')?.toUpperCase() ?? '';
@@ -31,7 +40,7 @@ if (!sala) {
   $('entrar').disabled = true;
   $('conexion').textContent = 'Escanea el código QR de la pantalla para entrar.';
 }
-try { $('nombre').value = localStorage.getItem('nombre') ?? ''; } catch { /* modo privado */ }
+$('nombre').value = recall('nombre') ?? '';
 
 // El mismo celular conserva su barco si se corta la conexión o se recarga.
 function myId() {
@@ -46,9 +55,9 @@ function myId() {
 
 function connect() {
   const nombre = $('nombre').value.trim();
-  try { localStorage.setItem('nombre', nombre); } catch { /* modo privado */ }
+  remember('nombre', nombre);
   if (socket) return;
-  socket = window.io({ auth: { rol: 'celular', sala, id: myId(), nombre } });
+  socket = window.io({ auth: { rol: 'celular', sala, id: myId(), nombre, color: recallNumber('color') } });
   socket.on('connect', () => { lastBlow = lastSteer = null; setText($('conexion'), ''); });
   socket.on('pantalla', (open) => {
     screenOpen = open;
@@ -159,7 +168,8 @@ function play() {
   showPlaying(true);
   $('girar').hidden = helm.available;
   $('soplarBoton').hidden = Boolean(audio);
-  $('boca').hidden = $('ajusteMicro').hidden = !audio;
+  $('boca').hidden = $('calibrar').hidden = !audio;
+  $('centrar').hidden = !helm.available;
   resize();
   lastFrame = performance.now();
   showGame();
@@ -174,15 +184,48 @@ function showGame() {
   $('quien').style.visibility = g.nombre ? '' : 'hidden';
   setText($('quien').lastElementChild, g.nombre ?? '');
   const resting = g.estado === 'sala' || g.estado === 'final';
-  $('ajustes').hidden = !resting;
+  if (!resting) detector.stopTuning(); // empezó la carrera: seguir con lo que había
+  const tuning = Boolean(detector.tuning);
+  $('avance').hidden = $('saltar').hidden = !tuning;
+  $('ajustes').hidden = !resting || tuning;
+  showColors(g);
   $('mapa').hidden = g.estado === 'sala'; // en la bahía no hay recorrido que mostrar
-  $('empezar').hidden = !(g.capitan && resting);
+  $('empezar').hidden = !(g.capitan && resting) || tuning;
   $('empezar').textContent = g.estado === 'final' ? 'Otra carrera' : 'Empezar carrera';
 
-  const [big, detail, huge] = describe(g);
+  const [big, detail, huge] = tuning ? tuneStep() : describe(g);
   setText($('grande'), big);
   setText($('detalle'), detail);
   $('grande').classList.toggle('enorme', Boolean(huge));
+}
+
+// Los colores que ya lleva otro barco no se pueden elegir.
+$('colores').append(...COLORS.map((color, i) => {
+  const button = document.createElement('button');
+  button.setAttribute('role', 'radio');
+  button.setAttribute('aria-label', COLOR_NAMES[i]);
+  button.style.setProperty('--c', color);
+  button.append(document.createElement('i'));
+  button.addEventListener('click', () => { remember('color', i); socket?.emit('color', i); });
+  return button;
+}));
+function showColors(g) {
+  $('colores').hidden = g.estado !== 'sala';
+  if (g.estado !== 'sala') return;
+  [...$('colores').children].forEach((button, i) => {
+    const mine = COLORS[i] === g.color;
+    button.setAttribute('aria-checked', mine);
+    button.disabled = !mine && !g.libres?.includes(i);
+  });
+}
+
+function tuneStep() {
+  if (detector.calibrating) return ['Un segundo en silencio…', 'Medimos el ruido del lugar'];
+  const { voice, waiting } = detector.tuning;
+  const hint = voice > 0.4 ? 'Eso sonó a voz. Solo aire, sin hablar.'
+    : waiting > 4 ? 'Casi no te escucho. Acerca la parte de abajo a tu boca.'
+    : 'Con tu fuerza normal, sin agotarte';
+  return ['Ahora sopla como en la carrera', hint];
 }
 
 function describe(g) {
@@ -208,6 +251,7 @@ function describe(g) {
 
 // En la sala se practica: primero soplar, después girar.
 function practiceStep() {
+  if (tunedFor > 0) return '¡Soplido calibrado!';
   if (audio && detector.calibrating) return 'Un segundo en silencio…';
   if (practice.blow < 0.5) return audio ? 'Prueba a soplar' : 'Mantén el botón para soplar';
   if (!practice.left || !practice.right) return helm.available ? 'Bien. Ahora inclina a los dos lados' : 'Bien. Ahora gira a los dos lados';
@@ -238,7 +282,14 @@ function frame(now) {
   let blow = 0;
   if (audio && dt > 0) {
     audio.analyser.getFloatTimeDomainData(audio.samples);
+    if (!tuneOffered && game.estado === 'sala') {
+      tuneOffered = true;
+      if (detector.blowDb === null) startTuning();
+    }
+    const tuning = Boolean(detector.tuning);
     blow = detector.process(audio.samples, audio.context.sampleRate, dt);
+    tunedFor = Math.max(0, tunedFor - dt);
+    if (tuning) showTuning();
   }
   if (holding && !audio) blow = BUTTON_BLOW;
   const steer = helm.read(dt);
@@ -248,13 +299,13 @@ function frame(now) {
     if (blow > 0.1) practice.blow += dt;
     practice.left ||= steer < -0.4;
     practice.right ||= steer > 0.4;
-    setText($('grande'), practiceStep());
+    if (!detector.tuning) setText($('grande'), practiceStep());
   }
   const racing = game.estado === 'carrera' && !game.tiempo;
   const wasQuiet = quiet > 3;
   quiet = racing && blow < 0.05 ? quiet + dt : 0;
   if (wasQuiet !== quiet > 3) showGame();
-  $('boca').classList.toggle('llama', blow < 0.05 && (quiet > 3 || (game.estado === 'sala' && practice.blow < 0.5 && !detector.calibrating)));
+  $('boca').classList.toggle('llama', blow < 0.05 && (quiet > 3 || (detector.tuning && !detector.calibrating) || (game.estado === 'sala' && practice.blow < 0.5 && !detector.calibrating)));
 
   measure(dt);
   scene.draw(dt, blow ** 0.6, steer, sizes.boat, sizes.mouth);
@@ -262,9 +313,31 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// --- Calibrar el soplido --------------------------------------------------------
+function startTuning() {
+  tunedFor = 0;
+  detector.tune();
+  showGame();
+}
+function showTuning() {
+  if (detector.tuning) {
+    const [big, detail] = tuneStep();
+    setText($('grande'), big);
+    setText($('detalle'), detail);
+    $('avance').firstElementChild.style.transform = `scaleX(${detector.tuneProgress})`;
+    return;
+  }
+  remember('soplido', detector.blowDb.toFixed(1));
+  practice.blow = 1; // ya sopló: lo que sigue es probar el timón
+  tunedFor = 1.6;
+  navigator.vibrate?.([80, 60, 80]);
+  showGame();
+}
+
 // --- Controles ----------------------------------------------------------------
-$('sensibilidad').addEventListener('input', (e) => { detector.sensitivityDb = Number(e.target.value); });
-$('recalibrar').addEventListener('click', () => { detector.recalibrate(); helm.center(); });
+$('calibrar').addEventListener('click', startTuning);
+$('saltar').addEventListener('click', () => { detector.stopTuning(); showGame(); });
+$('centrar').addEventListener('click', () => { helm.center(); navigator.vibrate?.(60); });
 $('empezar').addEventListener('click', () => socket?.emit('empezar'));
 
 function whileHeld(id, on, off) {

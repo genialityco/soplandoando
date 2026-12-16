@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Circuit, Race, RULES } from '../public/pantalla/carrera.js';
+import { Circuit, COLORS, Race, RULES } from '../public/pantalla/carrera.js';
 
 const DT = 1 / 60;
 const circuit = new Circuit();
@@ -98,7 +98,7 @@ test('nadie avanza antes de la señal', () => {
 test('una carrera con ocho barcos termina y da una clasificación', () => {
   const race = new Race(circuit, { max: 8, laps: 2 });
   race.join('ana', 'Ana');
-  for (let i = 0; i < 7; i++) race.join(`bot-${i}`, '', true);
+  for (let i = 0; i < 7; i++) race.join(`bot-${i}`, '', { bot: true });
   race.start();
   const ana = race.players.get('ana');
   const seconds = run(race, 600, () => {
@@ -190,11 +190,28 @@ test('una vuelta no agota: se sopla menos de 20 segundos', () => {
 test('si todos se van, la pantalla vuelve a la sala', () => {
   const race = new Race(circuit, { max: 2 });
   race.join('ana', 'Ana');
-  race.join('bot-1', '', true);
+  race.join('bot-1', '', { bot: true });
   race.start();
   run(race, 5);
   race.leave('ana');
   for (let t = 0; t < 22; t += DT) race.step(DT);
   assert.equal(race.state, 'sala');
   assert.equal(race.players.has('ana'), false);
+});
+
+test('cada uno elige su color, sin repetir y solo en la sala', () => {
+  const race = new Race(circuit, { max: 8 });
+  const ana = race.join('ana', 'Ana', { color: COLORS[4] });
+  const luis = race.join('luis', 'Luis', { color: COLORS[4] }); // ya lo tiene Ana
+  assert.equal(ana.color, COLORS[4]);
+  assert.notEqual(luis.color, COLORS[4]);
+  assert.equal(race.paint('luis', COLORS[4]), false);
+  assert.equal(race.paint('luis', 'rosa chillón'), false);
+  assert.equal(race.paint('luis', COLORS[7]), true);
+  assert.equal(luis.color, COLORS[7]);
+  for (let i = 0; i < 6; i++) race.join(`p${i}`, '');
+  const free = COLORS.find((c) => race.isFree(c));
+  assert.ok(free, 'con la sala llena aún se puede cambiar');
+  race.start();
+  assert.equal(race.paint('ana', free), false);
 });

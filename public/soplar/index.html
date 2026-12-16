@@ -18,13 +18,12 @@ body {
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none;
 }
 button { font: inherit; color: inherit; border: 0; border-radius: 16px; min-height: 56px; padding: 0 22px; cursor: pointer; touch-action: manipulation; }
-button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--crema); outline-offset: 3px; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--crema); outline-offset: 3px; }
 .principal { background: var(--coral); color: #2b0d07; font-size: 1.2rem; font-weight: 700; }
 .principal:disabled { opacity: .6; }
 .secundario { background: var(--hondo); font-weight: 600; }
 label { display: grid; gap: 8px; font-weight: 600; }
 input[type=text] { font: inherit; font-size: 1.2rem; min-height: 56px; width: 100%; padding: 0 16px; border-radius: 16px; border: 2px solid #ffffff40; background: #0000002e; color: var(--crema); -webkit-user-select: text; user-select: text; }
-input[type=range] { width: 100%; accent-color: var(--coral); height: 32px; }
 
 #inicio {
   min-height: 100dvh; max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 16px;
@@ -61,10 +60,14 @@ input[type=range] { width: 100%; accent-color: var(--coral); height: 32px; }
 .fila button { flex: 1; padding: 0 12px; }
 .mantener { touch-action: none; }
 #girar button { min-height: 72px; font-size: 1.1rem; }
-#ajustes { background: var(--hondo); border-radius: 16px; text-align: left; }
-#ajustes summary { padding: 14px 16px; font-weight: 600; cursor: pointer; }
-#ajustes div { display: grid; gap: 12px; padding: 0 16px 16px; }
-#ajustes button { background: #ffffff1c; }
+#colores { width: 100%; display: flex; background: var(--hondo); border-radius: 16px; padding: 2px 6px; }
+#colores button { flex: 1; min-height: 46px; min-width: 0; padding: 0; background: none; display: grid; place-items: center; }
+#colores i { width: 24px; height: 24px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1.5px #fff1dc80; }
+#colores [aria-checked=true] i { box-shadow: 0 0 0 3px var(--hondo), 0 0 0 6px var(--crema); }
+#colores button:disabled:not([aria-checked=true]) { cursor: default; }
+#colores button:disabled:not([aria-checked=true]) i { opacity: .22; scale: .6; box-shadow: none; }
+#avance { height: 14px; border-radius: 99px; background: var(--hondo); overflow: hidden; }
+#avance i { display: block; height: 100%; border-radius: 99px; background: var(--crema); width: 100%; transform-origin: left; transform: scaleX(0); }
 #boca { display: grid; justify-items: center; gap: 2px; font-weight: 700; font-size: 1.02rem; padding: 6px 18px 4px; border-radius: 16px; text-shadow: 0 1px 8px #0a343d; }
 #boca svg { width: 40px; height: 20px; }
 #boca.llama { background: var(--crema); color: var(--hondo); text-shadow: none; }
@@ -124,25 +127,23 @@ input[type=range] { width: 100%; accent-color: var(--coral); height: 32px; }
     <p id="quien"><i></i><span></span></p>
     <canvas id="mapa"></canvas>
   </div>
+  <div id="colores" role="radiogroup" aria-label="Color de tu barco" hidden></div>
   <div id="hueco"></div>
   <div id="panel">
     <div id="grande" aria-live="polite"></div>
     <p id="detalle"></p>
+    <div id="avance" hidden><i></i></div>
     <button class="principal" id="empezar" hidden></button>
     <div class="fila" id="girar" hidden>
       <button class="secundario mantener" id="izquierda">◀ Izquierda</button>
       <button class="secundario mantener" id="derecha">Derecha ▶</button>
     </div>
     <button class="secundario mantener" id="soplarBoton" hidden>Mantén para soplar</button>
-    <details id="ajustes">
-      <summary>¿No responde bien? Ajústalo</summary>
-      <div>
-        <label id="ajusteMicro">Sensibilidad al soplido
-          <input type="range" id="sensibilidad" min="-12" max="12" step="1" value="0">
-        </label>
-        <button id="recalibrar">Recalibrar micrófono y timón</button>
-      </div>
-    </details>
+    <div class="fila" id="ajustes">
+      <button class="secundario" id="calibrar">Calibrar soplido</button>
+      <button class="secundario" id="centrar">Centrar timón</button>
+    </div>
+    <button class="secundario" id="saltar" hidden>Saltar</button>
   </div>
   <div id="boca">
     <svg viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 15L20 5l12 10"/></svg>
