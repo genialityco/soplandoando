@@ -7,7 +7,7 @@ import { Helm } from './timon.js';
 const $ = (id) => document.getElementById(id);
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const SEND_EVERY_MS = 40;
-const COLOR_NAMES = ['Rojo', 'Azul', 'Amarillo', 'Verde', 'Morado', 'Rosado', 'Negro', 'Café', 'Celeste', 'Lima']; // en el orden de COLORS
+const COLOR_NAMES = ['Rojo', 'Azul', 'Amarillo', 'Verde', 'Morado', 'Rosado', 'Negro', 'Café', 'Celeste', 'Lima', 'Blanco']; // en el orden de COLORS
 const BUTTON_BLOW = 0.5; // sin micrófono se avanza menos: no es una ventaja
 
 const detector = new BlowDetector();
@@ -203,7 +203,7 @@ function showGame() {
 $('colores').append(...COLORS.map((color, i) => {
   const button = document.createElement('button');
   button.setAttribute('role', 'radio');
-  button.setAttribute('aria-label', COLOR_NAMES[i]);
+  button.setAttribute('aria-label', COLOR_NAMES[i] ?? `Color ${i + 1}`);
   button.style.setProperty('--c', color);
   button.append(document.createElement('i'));
   button.addEventListener('click', () => { remember('color', i); socket?.emit('color', i); });

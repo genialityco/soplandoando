@@ -2,7 +2,7 @@
 
 Carrera de barcos en una pantalla grande. Cada persona escanea el QR con su celular, sopla para avanzar e inclina el celular para girar.
 
-1. En la pantalla se elige el número de jugadores (1 a 8) y las vueltas (1 a 3), y se crea la sala.
+1. En la pantalla se elige el número de jugadores (1 a 10, o el máximo que fije `MAX_PLAYERS`) y las vueltas (1 a 3), y se crea la sala.
 2. Cada celular entra con su nombre y navega libre por la bahía, soplando y girando de verdad, mientras llegan los demás.
 3. Da la salida la pantalla o el primer jugador que entró, desde su celular. En ese momento cada barco pasa a su puesto en la línea de salida.
 4. En carrera la pantalla se divide: una cámara por barco. Las boyas frenan, no eliminan, y si un barco queda trabado o al revés se endereza solo.
@@ -54,6 +54,8 @@ Para probar el entorno de Netlify en local: `npx netlify-cli dev`.
 Si usas el servidor local con un túnel o dominio propio, indica la dirección con `PUBLIC_URL`.
 
 Otras variables: `LAN_IP` (si el PC tiene varias redes), `HTTP_PORT`, `HTTPS_PORT`.
+
+`MAX_PLAYERS` fija cuántos barcos caben en una sala (de 1 a 30; por defecto 10). Se aplica al construir `dist/`, así que en local basta con definirla antes de `npm start` (en PowerShell: `$env:MAX_PLAYERS=12; npm start`), y en Netlify se define en las variables de entorno del sitio y se vuelve a publicar. Con muchos barcos la pantalla dividida se llena de vistas pequeñas y cuesta más dibujarla.
 
 ## Qué ajustar
 

@@ -60,8 +60,8 @@ input[type=text] { font: inherit; font-size: 1.2rem; min-height: 56px; width: 10
 .fila button { flex: 1; padding: 0 12px; }
 .mantener { touch-action: none; }
 #girar button { min-height: 72px; font-size: 1.1rem; }
-#colores { width: 100%; display: flex; background: var(--hondo); border-radius: 16px; padding: 2px 6px; }
-#colores button { flex: 1; min-height: 46px; min-width: 0; padding: 0; background: none; display: grid; place-items: center; }
+#colores { width: 100%; display: flex; flex-wrap: wrap; background: var(--hondo); border-radius: 16px; padding: 2px 6px; }
+#colores button { flex: 1 0 28px; min-height: 46px; min-width: 0; padding: 0; background: none; display: grid; place-items: center; }
 #colores i { width: 24px; height: 24px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1.5px #fff1dc80; }
 #colores [aria-checked=true] i { box-shadow: 0 0 0 3px var(--hondo), 0 0 0 6px var(--crema); }
 #colores button:disabled:not([aria-checked=true]) { cursor: default; }

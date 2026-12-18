@@ -4,7 +4,9 @@ import * as THREE from 'three';
 export function gridFor(count, aspect) {
   if (count <= 1) return { cols: 1, rows: 1 };
   const wide = aspect >= 1;
-  const [long, short] = count === 2 ? [2, 1] : count <= 4 ? [2, 2] : count <= 6 ? [3, 2] : [4, 2];
+  // Dos de largo por cada uno de corto: 2×1, 2×2, 3×2, 4×2, 4×3, 5×3…
+  const short = Math.ceil(Math.sqrt(count / 2));
+  const long = Math.ceil(count / short);
   return wide ? { cols: long, rows: short } : { cols: short, rows: long };
 }
 

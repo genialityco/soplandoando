@@ -1,9 +1,23 @@
 // Circuito, física y reglas de la carrera. No usa Three.js ni el navegador,
 // así se puede probar en Node. El plano del mar es x/z; el rumbo 0 mira a -z.
 
-// Hay más colores que jugadores: siempre queda alguno libre para cambiar.
-export const COLORS = ['#e9523a', '#2757c8', '#f0ae1f', '#2c9a5e', '#8344d6', '#e0518f', '#2b2f3a', '#8a5a2b', '#4fb4ea', '#a5c42f'];
-export const MAX_PLAYERS = 8;
+import { MAX_PLAYERS } from './ajustes.js';
+
+export { MAX_PLAYERS };
+
+// Hay más colores que jugadores: siempre queda alguno libre para cambiar. Si
+// MAX_PLAYERS pasa de la lista, se añaden tonos repartidos por la rueda de color.
+export const COLORS = ['#e9523a', '#2757c8', '#f0ae1f', '#2c9a5e', '#8344d6', '#e0518f', '#2b2f3a', '#8a5a2b', '#4fb4ea', '#a5c42f', '#f2ede4'];
+while (COLORS.length <= MAX_PLAYERS) COLORS.push(hue(COLORS.length * 137.5));
+
+function hue(degrees) {
+  const channel = (n) => {
+    const k = (n + degrees / 30) % 12;
+    const value = 0.5 - 0.35 * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(value * 255).toString(16).padStart(2, '0');
+  };
+  return `#${channel(0)}${channel(8)}${channel(4)}`;
+}
 
 export const RULES = {
   push: 4.8,            // empuje de un soplido al máximo
